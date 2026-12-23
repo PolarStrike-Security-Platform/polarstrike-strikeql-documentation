@@ -2,7 +2,7 @@
 description: "See where each PolarStrike product uses StrikeQL, which Indexes it reads, and what stays the same everywhere."
 tags: [StrikeQL, Products, Atlas, Forecast, Polaris]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-12"
+updatedAt: "2026-12-18"
 ---
 
 # StrikeQL across products
@@ -15,7 +15,7 @@ Whichever product sends a query, the Control Plane checks it with the same rules
 
 | Product | How it uses StrikeQL | Indexes it reads | What you can write |
 | --- | --- | --- | --- |
-| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `internal`, `metrics`, `audit` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
+| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `internal`, `metrics`, `audit`, `access`, `alerts` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
 | Forecast | You write collection and graph queries, and Forecast writes Detection Rule queries from indicators | Its own Indexes. Its Detection Rules run on Atlas Indexes. | Filters and pipelines |
 | Polaris | Investigation steps search Atlas data and keep the query they ran | Atlas Indexes | Pipelines |
 | Platform knowledge bases | Knowledge base search runs `retrieve` queries | The knowledge base's own Index | `retrieve` |
@@ -29,15 +29,15 @@ Atlas is where you write most StrikeQL. Its Indexes have `@timestamp` as the tim
 | **Discover** | A whole pipeline on the Data View you pick | `discover:read` |
 | Saved searches | **StrikeQL query**, and an optional **Scope filter** | `logs:read`, `logs:saved_searches:manage` to edit |
 | Dashboards | A pipeline for each panel | `dashboards:read`, `dashboards:manage` to edit |
-| Detection Rules | The rule query. The rules of the packs start with `_index = "<pack Index>"`. | `detection_rules:read`, `detection_rules:manage` to edit |
+| Detection Rules | The rule query. A pack rule reads the Index the pack was installed with. | `detection_rules:read`, `detection_rules:manage` to edit |
 | Reports | Pipelines in scheduled reports | `reports:read` |
 | Baselines | **StrikeQL filter**, a filter only | `baselines:read` |
 
-Fields come from the pack that parsed the data, such as `winlog.*` from the Windows pack, and shared names such as `device.hostname`. The macros and lookup tables of the packs, such as `windows_sysmon` and `windows_event_codes`, work in every Atlas query.
+Packs normalize their events to OCSF 1.10 when the events arrive, so a field reads the same for every technology, such as `device.hostname` and `actor.user.name`. What an event holds beyond OCSF stays under `unmapped`, as the source wrote it, such as `unmapped.EventData.param2` from the Windows pack. The macros and lookup tables of the packs, such as `windows_sysmon` and `windows_security_ingest_rule_exceptions`, work in every Atlas query.
 
 {% code title="Windows Data View | the query of the Windows pack rule for a stopped or disabled security service" %}
 ```strikeql
-_index = "windows" AND winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND ((winlog.event_id = 7036 AND winlog.event_data.param2 = "stopped") OR (winlog.event_id = 7040 AND winlog.event_data.param3 = "disabled")) AND winlog.event_data.param1 IN ("*Defender*", "Windows Event Log", "*Firewall*", "Security Center")
+(((metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7036") AND unmapped.EventData.param2 = "stopped" AND win_service.name IN ("*Defender*", "Windows Event Log", "*Firewall*", "Sysmon*", "Security Center", "Windows Security Service", "Microsoft Defender for Endpoint Service")) OR ((metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040") AND win_service.service_start_type = "disabled" AND (win_service.name IN ("*Defender*", "Windows Event Log", "*Firewall*", "Sysmon*", "Security Center", "Windows Security Service", "Microsoft Defender for Endpoint Service") OR unmapped.EventData.param4 IN ("WinDefend", "WdNisSvc", "Sense", "EventLog", "mpssvc", "Sysmon", "Sysmon64", "wscsvc", "SecurityHealthService"))))
 ```
 {% endcode %}
 

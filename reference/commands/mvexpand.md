@@ -2,7 +2,7 @@
 description: "Make one row for each item of a list with the StrikeQL mvexpand command."
 tags: [StrikeQL, Commands, mvexpand, Multivalue]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-15"
 ---
 
 # mvexpand
@@ -33,10 +33,10 @@ updatedAt: "2026-12-05"
 
 {% code title="Metrics Data View | the Nodes that run each kind of input" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.state"
 | eval input_kind = collector.inputs[*].kind
 | mvexpand input_kind
-| stats dc(instance) AS nodes by input_kind
+| stats dc(service.instance) AS nodes by input_kind
 | sort -nodes
 ```
 {% endcode %}

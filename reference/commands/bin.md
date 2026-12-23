@@ -2,7 +2,7 @@
 description: "Round numbers and times down to a step with the StrikeQL bin command, to group them before stats."
 tags: [StrikeQL, Commands, bin, bucket]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # bin
@@ -35,9 +35,9 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | in how many 5-minute slots the start type of each service changed" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
 | bin @timestamp span=5m AS slot
-| stats count AS changes, dc(slot) AS active_slots by winlog.event_data.param1
+| stats count AS changes, dc(slot) AS active_slots by win_service.name
 | sort -active_slots
 | head 10
 ```
@@ -45,7 +45,7 @@ winlog.channel = "System" AND metadata.product.name = "Service Control Manager" 
 
 {% code title="Metrics Data View | how often memory use falls in each 5 percent band" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.load"
 | bin host.memory_percent span=5 AS memory_band
 | stats count by memory_band
 | sort memory_band

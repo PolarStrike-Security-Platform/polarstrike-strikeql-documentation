@@ -2,7 +2,7 @@
 description: "Look up every StrikeQL filter operator, how to write it and exactly what it matches."
 tags: [StrikeQL, Syntax, Operators]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Operators
@@ -33,20 +33,20 @@ A filter operator compares one field with a value, a range, a list, a pattern or
 
 {% code title="Windows Data View | two Service Control Manager events, by list" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id IN (7036, 7040)
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code IN ("7036", "7040")
 ```
 {% endcode %}
 
 {% code title="Windows Data View | every System event ID from 7000 to 7999, by range" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id:[7000 TO 7999]
-| stats count by winlog.event_id
+metadata.log_source = "System" AND metadata.event_code:[7000 TO 7999]
+| stats count by metadata.event_code
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | Node samples with high processor use" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics" AND host.cpu_percent >= 50
+event.action = "node.load" AND host.cpu_percent >= 50
 ```
 {% endcode %}
 
@@ -54,7 +54,7 @@ Quote a time value in the filter, because it contains `:`:
 
 {% code title="Windows Data View | System events after a fixed time" %}
 ```strikeql
-winlog.channel = "System" AND @timestamp >= "2026-12-04T00:00:00Z"
+metadata.log_source = "System" AND @timestamp >= "2026-12-04T00:00:00Z"
 ```
 {% endcode %}
 
@@ -62,8 +62,8 @@ winlog.channel = "System" AND @timestamp >= "2026-12-04T00:00:00Z"
 
 {% code title="Windows Data View | firewall rules for programs under the Windows folder" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-  AND winlog.event_data.ApplicationPath LIKE "C:\\Windows\\%"
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
+  AND unmapped.EventData.ApplicationPath LIKE "C:\\Windows\\%"
 ```
 {% endcode %}
 
@@ -71,8 +71,8 @@ A backslash inside a double-quoted filter value starts an escape, so a Windows p
 
 {% code title="Windows Data View | System providers outside the Microsoft-Windows family" %}
 ```strikeql
-winlog.channel = "System" AND NOT metadata.product.name STARTSWITH "Microsoft-Windows-"
-| stats count by metadata.product.name
+metadata.log_source = "System" AND NOT metadata.log_provider STARTSWITH "Microsoft-Windows-"
+| stats count by metadata.log_provider
 ```
 {% endcode %}
 
@@ -87,15 +87,15 @@ Write the pattern after `=~` or `!~`, between slashes, as a double-quoted string
 
 {% code title="Windows Data View | script blocks that read processes or services, any letter case" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
-  AND winlog.event_data.ScriptBlockText =~ /get-(process|service)/i
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
+  AND script.script_content =~ /get-(process|service)/i
 ```
 {% endcode %}
 
 {% code title="Windows Data View | System providers whose names do not start with Microsoft-Windows-" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name !~ /^Microsoft-Windows-/
-| stats count by metadata.product.name
+metadata.log_source = "System" AND metadata.log_provider !~ /^Microsoft-Windows-/
+| stats count by metadata.log_provider
 ```
 {% endcode %}
 
@@ -111,9 +111,9 @@ winlog.channel = "System" AND metadata.product.name !~ /^Microsoft-Windows-/
 
 {% code title="Windows Data View | System errors on hosts where an application crashed" %}
 ```strikeql
-winlog.channel = "System" AND winlog.level IN (1, 2)
+metadata.log_source = "System" AND severity_id IN (4, 5)
   AND device.hostname IN [
-      winlog.channel = "Application" AND winlog.event_id = 1000
+      metadata.log_source = "Application" AND metadata.event_code = "1000"
       | stats count by device.hostname
       | fields device.hostname
     ]
@@ -124,10 +124,10 @@ winlog.channel = "System" AND winlog.level IN (1, 2)
 
 `field IN lookup("table")` matches values in the key column of a lookup table. `field IN lookup("table", "column")` matches values in the named column. A table value that contains `*` or `?` keeps its wildcard meaning, so a lookup table can hold patterns. The values of the column can total at most 64 KiB, counted the same way as for a subsearch. A larger table is refused: look it up with the `lookup` command instead.
 
-{% code title="Windows Data View | System events whose event ID the event code table describes" %}
+{% code title="Windows Data View | changes to a LAPS password attribute in the directory" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id IN lookup("windows_event_codes", "event_id")
-| stats count by winlog.event_id
+metadata.log_source = "Security" AND metadata.event_code = "5136" AND unmapped.EventData.AttributeLDAPDisplayName IN lookup("windows_laps_password_properties", "laps_password_attribute")
+| stats count by device.hostname, unmapped.EventData.ObjectDN
 ```
 {% endcode %}
 
@@ -135,7 +135,7 @@ winlog.channel = "System" AND winlog.event_id IN lookup("windows_event_codes", "
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| unknown lookup table | The table name is wrong, or the table is not installed | Use the table name, such as `windows_event_codes`, not the pack file name |
+| unknown lookup table | The table name is wrong, or the table is not installed | Use the table name, such as `windows_laps_password_properties`, not the pack file name |
 | A message that the lookup column does not exist | The table has no column with that name | Use a column the table declares |
 | A message that the CIDR block is invalid | The prefix length is too long, such as `/33` for IPv4 | Use a prefix from 0 to 32 for IPv4, or 0 to 128 for IPv6 |
 | A message that a list is empty | `IN ()` has no items | Add at least one value |

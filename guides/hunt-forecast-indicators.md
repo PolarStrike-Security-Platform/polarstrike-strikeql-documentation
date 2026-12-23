@@ -2,7 +2,7 @@
 description: "Find threat intelligence indicators in Atlas Telemetry: how Indicator match Detection Rules check every live indicator, and the StrikeQL to search for one indicator, its subdomains, its host in URLs or the addresses in its range."
 tags: [StrikeQL, Forecast, Atlas, Hunting, Threat intelligence]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-12"
+updatedAt: "2026-12-18"
 ---
 
 # Hunt for threat intelligence indicators in Atlas
@@ -53,7 +53,7 @@ Search for one indicator in **Discover**. Choose the operator by what the indica
 {% tab title="Domain and its subdomains" %}
 {% code title="Windows Data View | DNS queries for a domain and its subdomains" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 22
+metadata.log_source = "Microsoft-Windows-Sysmon/Operational" AND metadata.event_code = "22"
   AND (dns.question.name = "evil.example" OR dns.question.name ENDSWITH ".evil.example")
 | stats count AS lookups, values(device.hostname) AS hosts by dns.question.name
 | sort -lookups
@@ -78,9 +78,10 @@ http_request.url.url_string CONTAINS "evil.example/x?id=1"
 {% endcode %}
 {% endtab %}
 {% tab title="File hash" %}
-{% code title="Windows Data View | processes started from one file" %}
+{% code title="Windows Data View | processes Sysmon saw started from one file" %}
 ```strikeql
-file.sha256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+metadata.log_provider = "Microsoft-Windows-Sysmon" AND metadata.event_code = "1"
+  AND unmapped.EventData.Hashes CONTAINS "SHA256=275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 | stats count AS starts by device.hostname, process.file.path
 ```
 {% endcode %}

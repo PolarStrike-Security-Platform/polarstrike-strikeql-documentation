@@ -2,7 +2,7 @@
 description: "Add running counts, sums and averages in row order with the StrikeQL streamstats command."
 tags: [StrikeQL, Commands, streamstats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # streamstats
@@ -41,20 +41,20 @@ One `streamstats` stage can make at most 16,777,216 calculations, which is the r
 
 {% code title="Windows Data View | number each service change in time order" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.event_code = "7040"
 | sort @timestamp
-| streamstats count AS change_number by winlog.event_data.param1
-| fields @timestamp, winlog.event_data.param1, winlog.event_data.param3, change_number
+| streamstats count AS change_number by win_service.name
+| fields @timestamp, win_service.name, win_service.service_start_type, change_number
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | CPU readings above the average of the five before them" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.load"
 | sort @timestamp
-| streamstats window=5 current=false avg(host.cpu_percent) AS previous_five by instance
+| streamstats window=5 current=false avg(host.cpu_percent) AS previous_five by service.instance
 | where host.cpu_percent > previous_five * 2
-| fields @timestamp, instance, host.cpu_percent, previous_five
+| fields @timestamp, service.instance, host.cpu_percent, previous_five
 ```
 {% endcode %}
 

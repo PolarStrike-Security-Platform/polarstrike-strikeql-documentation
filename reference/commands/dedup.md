@@ -2,7 +2,7 @@
 description: "Keep only the first rows for each key with the StrikeQL dedup command."
 tags: [StrikeQL, Commands, dedup]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # dedup
@@ -32,19 +32,19 @@ Keys compare with their types, so the text `"7040"` and the number `7040` are di
 
 {% code title="Windows Data View | the latest start type change of each service" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.event_code = "7040"
 | sort -@timestamp
-| dedup winlog.event_data.param1
-| fields @timestamp, device.hostname, winlog.event_data.param1, winlog.event_data.param2, winlog.event_data.param3
+| dedup win_service.name
+| fields @timestamp, device.hostname, win_service.name, unmapped.EventData.param2, win_service.service_start_type
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | the three newest readings of each Node" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.load"
 | sort -@timestamp
-| dedup instance KEEP 3
-| fields @timestamp, instance, host.cpu_percent, host.memory_percent
+| dedup service.instance KEEP 3
+| fields @timestamp, service.instance, host.cpu_percent, host.memory_percent
 ```
 {% endcode %}
 

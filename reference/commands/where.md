@@ -2,7 +2,7 @@
 description: "Keep only the rows where a condition is true with the StrikeQL where command."
 tags: [StrikeQL, Commands, where]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # where
@@ -27,7 +27,7 @@ updatedAt: "2026-12-05"
 
 * A row stays only when the condition is true. False and null both drop the row.
 * `where` uses expressions: `AND`, `OR`, `NOT`, `=`, `!=`, `<`, `>` and functions. The search operators `:`, `IN (...)`, `LIKE` and `=~` do not work here. Use `in()`, `like()` and `match()` instead.
-* An expression compares types exactly. A text field such as `winlog.event_id` equals `"7040"`, not `7040`. See [Expressions](../syntax/expressions.md#comparison).
+* An expression compares types exactly. A text field such as `metadata.event_code` equals `"7040"`, not `7040`. See [Expressions](../syntax/expressions.md#comparison).
 * Filter as much as you can in the first stage. The Indexers use the first stage to skip data before they read any row, while `where` runs on rows already read.
 
 ## Examples
@@ -35,7 +35,7 @@ updatedAt: "2026-12-05"
 {% code title="Windows Data View | channels with more than 1,000 events" %}
 ```strikeql
 *
-| stats count AS events, dc(winlog.event_id) AS event_ids by winlog.channel
+| stats count AS events, dc(metadata.event_code) AS event_ids by metadata.log_source
 | where events > 1000
 | sort -events
 ```
@@ -43,17 +43,17 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | Application errors without a program name" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level = 2
-| where isnull(application.name) AND winlog.event_id != "1000"
-| stats count by metadata.product.name, winlog.event_id
+metadata.log_source = "Application" AND severity_id = 4
+| where isnull(unmapped.EventData.AppName) AND metadata.event_code != "1000"
+| stats count by metadata.log_provider, metadata.event_code
 ```
 {% endcode %}
 
 {% code title="Windows Data View | script blocks that match a list of patterns" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
-| where like(winlog.event_data.ScriptBlockText, "%Get-%") OR match(winlog.event_data.ScriptBlockText, "(?i)invoke-|new-object")
-| fields @timestamp, device.hostname, winlog.event_data.ScriptBlockText
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
+| where like(script.script_content, "%Get-%") OR match(script.script_content, "(?i)invoke-|new-object")
+| fields @timestamp, device.hostname, script.script_content
 ```
 {% endcode %}
 

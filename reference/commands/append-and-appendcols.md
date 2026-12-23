@@ -2,7 +2,7 @@
 description: "Add the rows of a subsearch with the StrikeQL append command, or its columns with appendcols."
 tags: [StrikeQL, Commands, append, appendcols, Subsearch]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # append and appendcols
@@ -51,10 +51,10 @@ from index=metrics *
 
 {% code title="Windows Data View | System and Application totals side by side" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | stats count AS system_events
 | appendcols [
-    winlog.channel = "Application"
+    metadata.log_source = "Application"
     | stats count AS application_events
   ]
 | eval system_share = round(system_events / (system_events + application_events), 3)

@@ -2,7 +2,7 @@
 description: "Write the result of a query into an Index with the StrikeQL collect command, for summaries that later queries read fast."
 tags: [StrikeQL, Commands, collect, Writes]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # collect
@@ -46,8 +46,8 @@ Every run writes its rows into the Index again. A scheduled query that ends in `
 
 {% code title="Windows Data View | an hourly summary of service changes" %}
 ```strikeql
-earliest=now-1h/h latest=now/h winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
-| stats count AS service_events by device.hostname, winlog.event_id
+earliest=now-1h/h latest=now/h metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
+| stats count AS service_events by device.hostname, metadata.event_code
 | collect index=service_summary
 ```
 {% endcode %}

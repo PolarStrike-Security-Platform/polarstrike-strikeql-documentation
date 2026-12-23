@@ -2,7 +2,7 @@
 description: "Define a pipeline piece you can reuse in the same query with the StrikeQL defpipe command."
 tags: [StrikeQL, Commands, defpipe]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # defpipe
@@ -34,25 +34,25 @@ A parameter is replaced only where it stands as a name, never inside text in quo
 
 {% code title="Windows Data View | a reusable top 10 report" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | defpipe top_ten(f) = [
     stats count AS events by f
     | sort -events
     | head 10
   ]
-| top_ten(metadata.product.name)
+| top_ten(metadata.log_provider)
 ```
 {% endcode %}
 
 {% code title="Windows Data View | the same piece on another field" %}
 ```strikeql
-winlog.channel = "Application"
+metadata.log_source = "Application"
 | defpipe top_ten(f) = [
     stats count AS events by f
     | sort -events
     | head 10
   ]
-| top_ten(application.name)
+| top_ten(unmapped.EventData.AppName)
 ```
 {% endcode %}
 

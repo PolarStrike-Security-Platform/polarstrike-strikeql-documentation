@@ -2,7 +2,7 @@
 description: "Count, rank, compute, chart and enrich records with StrikeQL pipelines in Discover, and put lookups where their columns exist."
 tags: [StrikeQL, Pipelines, Lookups, Discover]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Build tables and charts with pipelines
@@ -23,8 +23,8 @@ A pipeline is a filter followed by commands, each after a `|`. Each command take
 
 {% code title="Windows Data View | the most frequent Windows error reports" %}
 ```strikeql
-winlog.channel = "Application" AND metadata.product.name = "Windows Error Reporting" AND winlog.event_id = 1001
-| stats count AS reports, latest(@timestamp) AS last_seen by winlog.event_data.EventName
+metadata.log_source = "Application" AND metadata.log_provider = "Windows Error Reporting" AND metadata.event_code = "1001"
+| stats count AS reports, latest(@timestamp) AS last_seen by unmapped.EventData.EventName
 | sort -reports
 | head 10
 ```
@@ -40,11 +40,11 @@ Name each result with `AS`. Without it, the column is named after the function, 
 
 | Command | Use it to | Example |
 | --- | --- | --- |
-| `table`, `fields` | Keep the named columns, in order. `fields - a, b` removes columns. | `table @timestamp, device.hostname, winlog.event_id` |
-| `rename` | Give a column a readable name | `rename winlog.event_data.EventName AS report` |
+| `table`, `fields` | Keep the named columns, in order. `fields - a, b` removes columns. | `table @timestamp, device.hostname, metadata.event_code` |
+| `rename` | Give a column a readable name | `rename unmapped.EventData.EventName AS report` |
 | `sort` | Order rows. `-` sorts from highest to lowest. | `sort -reports` |
 | `head`, `tail` | Keep the first or last N rows | `head 10` |
-| `dedup` | Keep the first row for each value | `dedup winlog.event_data.param1` |
+| `dedup` | Keep the first row for each value | `dedup win_service.name` |
 | `fillnull` | Replace missing values | `fillnull value=0 reports` |
 
 ## Chart over time
@@ -53,8 +53,8 @@ Name each result with `AS`. Without it, the column is named after the function, 
 
 {% code title="Windows Data View | error events per hour, by Windows log" %}
 ```strikeql
-winlog.level IN (1, 2)
-| timechart span=1h count by winlog.channel
+severity_id IN (4, 5)
+| timechart span=1h count by metadata.log_source
 ```
 {% endcode %}
 
@@ -62,13 +62,13 @@ winlog.level IN (1, 2)
 2. Each series is one value of the `by` field, here one Windows log.
 3. **Statistics** shows the same numbers as a table, with a `_time` column for the start of each hour.
 
-The **Application errors over time** panel of the **Windows | Applications** dashboard uses the same shape, with `winlog.channel = "Application"` in the filter and `by metadata.product.name`. `timechart` counts by `@timestamp`, the time field of Atlas Indexes. It takes one `by` field. To count by time and two fields, bucket the time with `bin` and group with `stats`:
+The **Application errors over time** panel of the **Windows | Applications** dashboard uses the same shape, with `metadata.log_source = "Application"` in the filter and `by metadata.log_provider`. `timechart` counts by `@timestamp`, the time field of Atlas Indexes. It takes one `by` field. To count by time and two fields, bucket the time with `bin` and group with `stats`:
 
 {% code title="Windows Data View | errors per hour, by log and provider" %}
 ```strikeql
-winlog.channel IN ("System", "Application") AND winlog.level IN (1, 2)
+metadata.log_source IN ("System", "Application") AND severity_id IN (4, 5)
 | bin @timestamp span=1h AS hour
-| stats count AS errors by hour, winlog.channel, metadata.product.name
+| stats count AS errors by hour, metadata.log_source, metadata.log_provider
 ```
 {% endcode %}
 
@@ -76,60 +76,63 @@ A `by` field with hundreds of values gives hundreds of series. Use `timechart` f
 
 ## Enrich rows with lookups
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-pipelines-lookup-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-pipelines-lookup.webp" alt="A pipeline result in Discover where an event_name column, added by the automatic lookup of the Windows pack, names each System event ID"></picture><figcaption><p>The Windows pack names each event with an automatic lookup.</p></figcaption></figure>
+The Windows pack gives each event its meaning when the event arrives: the OCSF class, the activity and the outcome are fields of the record, such as `class_name`, `activity_name` and `status`. They need no lookup, and filters, pipelines and the builder all see them.
 
-{% code title="Windows Data View | System events with their names" %}
+<figure><picture><source srcset="../.gitbook/assets/strikeql-pipelines-lookup-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-pipelines-lookup.webp" alt="A pipeline result in Discover where an activity_name column, written by the Windows pack when each event arrived, says what each System event did"></picture><figcaption><p>The Windows pack names what each event did when the event arrives.</p></figcaption></figure>
+
+{% code title="Windows Data View | System events with what they did" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager"
-| stats count AS events by winlog.event_id, event_name, event_outcome
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager"
+| stats count AS events by metadata.event_code, activity_name
 | sort -events
 ```
 {% endcode %}
 
-1. **winlog.event_id** comes from the event.
-2. **event_name** and **event_outcome** come from the `windows_event_codes` lookup table, which the Windows pack applies to every pipeline on the `windows` Index.
+1. **metadata.event_code** is the event ID Windows wrote.
+2. **activity_name** is what the event did, such as `Create` for a service installed (7045) and `Reconfigure` for a start type changed (7040).
 
-A lookup table adds columns to rows whose field value matches the table's key column. The Windows pack installs these tables:
+A lookup table adds columns to rows whose field value matches the table's key column. Lookup tables hold what you decide, not what an event means. The Windows pack installs these tables:
 
-| Table | Key | Columns it adds | Applied |
-| --- | --- | --- | --- |
-| `windows_event_codes` | `winlog.event_key` | `event_name`, `event_category`, `event_log`, `event_outcome` | Automatically |
-| `windows_logon_types` | `logon_type_id` | `logon_type`, `logon_type_description` | Automatically, `logon_type` only |
-| `windows_kerberos_encryption_types` | `winlog.event_data.TicketEncryptionType` | `kerberos_encryption`, `kerberos_encryption_strength` | Automatically |
-| `windows_logon_failure_codes` | `code` | `failure_reason` | With the `lookup` command |
-| `windows_laps_password_properties` | `property_key` | `laps_password_attribute` | With the `lookup` command |
+| Table | Key | Columns it adds |
+| --- | --- | --- |
+| `windows_laps_password_properties` | `property_key` | `laps_password_attribute` |
+| `windows_security_ingest_rule_exceptions` | `tuning_key` | `excluded` |
 
 ### Automatic lookup columns
 
-An automatic lookup runs before the first command of every pipeline on its Index. Its columns exist from the first `|` on, but not in the filter, and not in the **Documents** tab of a search without a pipeline. Filter on them in a stage:
+An automatic lookup runs before the first command of every pipeline. Atlas runs two, from **Assets and Identities**: `src_endpoint.ip` adds `asset_host`, `asset_owner`, `asset_criticality` and `asset_environment`, and `actor.user.name` adds `identity_email`, `identity_department`, `identity_privileged` and `identity_criticality`. Their columns exist from the first `|` on, but not in the filter, and not in the **Documents** tab of a search without a pipeline. Filter on them in a stage:
 
-{% code title="Windows Data View | events the Windows pack marks as failures" %}
+{% code title="Windows Data View | failed logons from your own assets" %}
 ```strikeql
-winlog.channel = "System"
-| where event_outcome = "failure"
-| stats count AS failures by metadata.product.name, event_name
+metadata.log_source = "Security" AND metadata.event_code = "4625"
+| where isnotnull(asset_host)
+| stats count AS failures by asset_host, asset_owner
 | sort -failures
 ```
 {% endcode %}
 
-`event_outcome = "failure"` before the first `|` matches nothing, because the lookup has not run yet.
+`asset_host:*` before the first `|` matches nothing, because the lookup has not run yet.
 
 ### Add a lookup yourself
 
-`lookup <table> <field>` matches the field against the table's key column. `OUTPUT` picks the columns to add, and `AS` renames them. You need it when the key is not in the row the automatic lookup sees, for example after `stats`, which keeps only its groups:
+`lookup <table> <field>` matches the field against the table's key column. `OUTPUT` picks the columns to add, and `AS` renames them. The Detection Rules of the Windows pack use it to leave out what an operator excepted:
 
-{% code title="Windows Data View | name the events after counting them" %}
+{% code title="Windows Data View | failed logons by source, without the sources excepted from the password spray rule" %}
 ```strikeql
-winlog.channel = "System"
-| stats count AS events by winlog.event_key
-| lookup windows_event_codes winlog.event_key OUTPUT event_name AS name, event_category AS category
-| where isnotnull(name)
-| table name, category, events
-| sort -events
+metadata.log_provider = "Microsoft-Windows-Security-Auditing" AND metadata.event_code IN ("4625", "4771") AND _exists_:src_endpoint.ip
+| stats dc(user.name) AS accounts, count AS failures by src_endpoint.ip
+| eval tuning_key = strcat("win-password-spray:", src_endpoint.ip)
+| eval excluded = "false"
+| lookup windows_security_ingest_rule_exceptions tuning_key
+| where isnull(excluded) OR lower(excluded) != "true"
+| sort -accounts
 ```
 {% endcode %}
 
-A column that a lookup adds does not exist in the stages before the lookup. Put `where name = ...` after the `lookup` stage, never before it. See [lookup](../reference/commands/lookup.md).
+1. **tuning_key** is built the way the rule **Password spray from one source** builds it.
+2. A row whose key the table lists takes the table's `excluded`, and `where` drops it when it is `true`. The table is empty until an operator adds an exception to the rule, so every source stays.
+
+A column that a lookup adds does not exist in the stages before the lookup. Put `where excluded ...` after the `lookup` stage, never before it. See [lookup](../reference/commands/lookup.md).
 
 ## Rank values with top and rare
 
@@ -137,15 +140,15 @@ A column that a lookup adds does not exist in the stages before the lookup. Put 
 
 {% code title="Windows Data View | the Windows components that write the most System events" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-*"
-| top 8 metadata.product.name
+metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-*"
+| top 8 metadata.log_provider
 ```
 {% endcode %}
 
 1. **Visualization** picks the chart from the shape of the result. `top` returns one text column and two number columns, `count` and `percent`, so the result is drawn as bars.
 2. Each bar is one value, with its count and its share of the matching records.
 
-`rare 8 metadata.product.name` returns the least frequent values in the same shape, a quick way to find unusual sources.
+`rare 8 metadata.log_provider` returns the least frequent values in the same shape, a quick way to find unusual sources.
 
 | Result shape | Chart |
 | --- | --- |
@@ -161,8 +164,8 @@ winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-*"
 
 {% code title="Windows Data View | applications that crashed three times or more" %}
 ```strikeql
-winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
-| stats count AS crashes, values(application.faulting_module) AS modules by application.name
+metadata.log_source = "Application" AND metadata.log_provider = "Application Error" AND metadata.event_code = "1000"
+| stats count AS crashes, values(unmapped.EventData.ModuleName) AS modules by unmapped.EventData.AppName
 | where crashes >= 3
 | sort -crashes
 ```
@@ -176,7 +179,7 @@ After the first `|`, text comparisons are exact and case-sensitive, unlike `=` i
 
 {% code title="Windows Data View | hours with far more Application events than usual" %}
 ```strikeql
-winlog.channel = "Application"
+metadata.log_source = "Application"
 | bin @timestamp span=1h AS hour
 | stats count AS events by hour
 | eventstats avg(events) AS mean, stdev(events) AS spread

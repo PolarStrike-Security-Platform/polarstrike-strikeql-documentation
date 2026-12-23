@@ -1,8 +1,8 @@
 ---
-description: "Reuse saved StrikeQL fragments with backtick macros, including the macros that Atlas Essentials and the Windows pack install."
+description: "Reuse saved StrikeQL fragments with backtick macros, including the macros that Security Platform Essentials, Atlas Essentials and the Windows pack install."
 tags: [StrikeQL, Syntax, Macros]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Macros
@@ -16,18 +16,18 @@ A macro is a named piece of StrikeQL. You write its name between single backtick
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | the atlas_node_metrics macro" %}
+{% code title="Metrics Data View | the platform_node_load macro" %}
 ```strikeql
-`atlas_node_metrics`
-| timechart span=15m max(host.memory_percent) by instance
+`platform_node_load`
+| timechart span=15m max(host.memory_percent) by service.instance
 ```
 {% endcode %}
 
-`atlas_node_metrics` stands for this filter:
+`platform_node_load` stands for this filter, the record each Node writes every minute:
 
-{% code title="All data | what atlas_node_metrics expands to" %}
+{% code title="All data | what platform_node_load expands to" %}
 ```strikeql
-_index = "metrics" AND data_stream = "polarstrike.node.metrics"
+_index = "metrics" AND event.action = "node.load"
 ```
 {% endcode %}
 
@@ -35,8 +35,9 @@ _index = "metrics" AND data_stream = "polarstrike.node.metrics"
 
 | Pack | Macros |
 | --- | --- |
-| Atlas Essentials | `atlas_failed_rule_executions`, `atlas_first_operator_acknowledgements`, `atlas_indexer_metrics`, `atlas_node_metrics` |
-| Windows | `windows_admin_share_access`, `windows_app_control_blocks`, `windows_auth_failures`, `windows_defender_detections`, `windows_interactive_logons`, `windows_lolbins`, `windows_privileged_group`, `windows_process_start`, `windows_rdp_sessions`, `windows_service_installs`, `windows_sysmon(id)` |
+| Security Platform Essentials | `platform_control_plane_load`, `platform_indexer_load`, `platform_node_load` |
+| Atlas Essentials | `atlas_first_acknowledgements`, `atlas_rule_failures` |
+| Windows | `windows_admin_share_access`, `windows_app_control_blocks`, `windows_auth_failures`, `windows_defender_detections`, `windows_interactive_logons`, `windows_lolbins`, `windows_privileged_group`, `windows_process_start`, `windows_rdp_sessions`, `windows_service_installs`, `windows_sysmon` |
 
 Other packs install their own macros. A pack macro reads the Index that the pack was installed with: when you keep the default, `windows_auth_failures` starts with `_index = "windows"`.
 
@@ -44,27 +45,33 @@ Most macros are filters, so you can combine them with other clauses:
 
 {% code title="Metrics Data View | a macro combined with a clause" %}
 ```strikeql
-`atlas_indexer_metrics` AND _exists_:host.disk_bytes
-| stats latest(host.disk_bytes) AS used_bytes by instance
+`platform_indexer_load` AND _exists_:storage.free_bytes
+| stats latest(storage.free_bytes) AS free_bytes by service.instance
 ```
 {% endcode %}
 
-One Windows macro is more than a filter: `windows_rdp_sessions` also contains `rex` stages that pull the session user, address and ID out of the original event. Put such a macro first and continue with `|`.
-
 ## Arguments
 
-A macro can declare arguments. Its text refers to each one as `$name$`, and you give the values in parentheses, in order. `windows_sysmon` takes one argument, the Sysmon event ID:
+A macro can declare arguments. Its text refers to each one as `$name$`, and you give the values in parentheses, in order. The macros that Security Platform Essentials, Atlas Essentials and the Windows pack install take no arguments. A macro of your own pack can, such as a macro `sysmon_event` with the argument `event_code` and this text:
 
-{% code title="Windows Data View | the windows_sysmon macro with an argument" %}
+{% code title="Windows Data View | the text of a macro with one argument" %}
 ```strikeql
-`windows_sysmon(3)`
+metadata.log_provider = "Microsoft-Windows-Sysmon" AND metadata.event_code = "$event_code$"
+```
+{% endcode %}
+
+{% code title="Windows Data View | the macro with an argument" %}
+```strikeql
+`sysmon_event(3)`
 | stats count by device.hostname
 ```
 {% endcode %}
 
-`windows_sysmon(3)` expands to `_index = "windows" AND winlog.channel = "Microsoft-Windows-Sysmon/Operational" AND winlog.event_id = 3`. It returns records only from hosts that send Sysmon events.
+`sysmon_event(3)` expands to `metadata.log_provider = "Microsoft-Windows-Sysmon" AND metadata.event_code = "3"`, the network connections Sysmon saw. It returns records only from hosts that send Sysmon events.
 
-A macro is known by its name and its number of arguments, so a macro without arguments and a macro with one argument can share a name. All other macros that Atlas Essentials and the Windows pack install take no arguments.
+`windows_sysmon` expands to `_index = "windows" AND (metadata.log_provider = "Microsoft-Windows-Sysmon")`, every Sysmon event.
+
+A macro is known by its name and its number of arguments, so a macro without arguments and a macro with one argument can share a name.
 
 ## How macros expand
 
@@ -88,7 +95,7 @@ A macro is known by its name and its number of arguments, so a macro without arg
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| A message that the macro is undefined, or has a different number of arguments | The name is misspelled, the pack is not installed, or the argument count does not match | Check the name and the arguments: `windows_sysmon(3)` takes one, `windows_auth_failures` takes none |
+| A message that the macro is undefined, or has a different number of arguments | The name is misspelled, the pack is not installed, or the argument count does not match | Check the name and the arguments: `windows_sysmon` and `windows_auth_failures` take none |
 | A message that a macro cannot add a write stage | The macro text contains `collect` or `outputlookup` | Write the write stage in the query itself |
 | The query is refused as too long after expansion | The macros expand to more than 65,536 bytes | Use fewer or shorter macros |
 

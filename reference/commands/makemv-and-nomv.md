@@ -2,7 +2,7 @@
 description: "Split text into a list with the StrikeQL makemv command, or join a list into text with nomv."
 tags: [StrikeQL, Commands, makemv, nomv, Multivalue]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # makemv and nomv
@@ -35,18 +35,18 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | the local ports of firewall rule changes, one row per port" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND isnotnull(winlog.event_data.LocalPorts)
-| makemv delim="," winlog.event_data.LocalPorts
-| mvexpand winlog.event_data.LocalPorts
-| stats count by winlog.event_data.LocalPorts
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND isnotnull(unmapped.EventData.LocalPorts)
+| makemv delim="," unmapped.EventData.LocalPorts
+| mvexpand unmapped.EventData.LocalPorts
+| stats count by unmapped.EventData.LocalPorts
 | sort -count
 ```
 {% endcode %}
 
 {% code title="Windows Data View | the hosts of each Application provider as one text" %}
 ```strikeql
-winlog.channel = "Application"
-| stats values(device.hostname) AS hosts by metadata.product.name
+metadata.log_source = "Application"
+| stats values(device.hostname) AS hosts by metadata.log_provider
 | nomv hosts
 ```
 {% endcode %}

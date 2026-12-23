@@ -2,7 +2,7 @@
 description: "Find out why a StrikeQL query was refused, before it ran or while it ran, and how to change it so it runs."
 tags: [StrikeQL, Errors, Limits, Troubleshooting]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Fix query errors and refusals
@@ -35,8 +35,8 @@ The editors of Detection Rules and dashboard panels show the message under the e
 
 {% code title="Windows Data View | a subsearch with too many values, which the Indexer refuses" %}
 ```strikeql
-winlog.channel = "System" AND device.hostname IN [
-    winlog.channel = "Application"
+metadata.log_source = "System" AND device.hostname IN [
+    metadata.log_source = "Application"
     | fields device.hostname
   ]
 ```
@@ -52,8 +52,8 @@ To fix this search, reduce the subsearch to one row for each host:
 
 {% code title="Windows Data View | the same search, with one subsearch row for each host" %}
 ```strikeql
-winlog.channel = "System" AND device.hostname IN [
-    winlog.channel = "Application"
+metadata.log_source = "System" AND device.hostname IN [
+    metadata.log_source = "Application"
     | stats count by device.hostname
     | fields device.hostname
   ]
@@ -83,7 +83,7 @@ These messages appear under the editor while you type: in the large editor of **
 | unknown pipeline command 'hed' | A command name is misspelled. The hint suggests the closest command. | Use the command the hint names, here `head` |
 | unknown function 'lowercase' | A function name from another language | Use the StrikeQL name, here `lower()`. See [Functions](../reference/functions/README.md). |
 | timechart supports at most one `by` field | `timechart` splits by one field only | Bucket time with `bin`, then group with `stats ... by` two fields |
-| unknown lookup table 'windows-event-codes' | The table name is wrong | Use the table name the pack installs, such as `windows_event_codes` |
+| unknown lookup table 'windows-laps-password-properties' | The table name is wrong | Use the table name the pack installs, such as `windows_laps_password_properties` |
 | undefined macro `windows_sysmon` or wrong arity | The macro name or the number of arguments is wrong | Check the macro and its arguments. See [Macros](../reference/syntax/macros.md). |
 | aggregate 'dc' used outside a stats command | An aggregate in `eval` or `where` | Aggregate in `stats` or `eventstats`, then use the result |
 | cannot compare string with int | The two sides of a comparison have different types | Compare like with like, or convert one side with `tonumber()` or `tostring()` |
@@ -108,8 +108,8 @@ A busy Indexer does not refuse a search. The search waits its turn, and a large 
 
 {% code title="Windows Data View | the fix for the 256-column refusal" %}
 ```strikeql
-winlog.channel = "System"
-| table @timestamp, device.hostname, metadata.product.name, winlog.event_id, _message
+metadata.log_source = "System"
+| table @timestamp, device.hostname, metadata.log_provider, metadata.event_code, _message
 | head 50
 ```
 {% endcode %}

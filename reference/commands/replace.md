@@ -2,7 +2,7 @@
 description: "Replace one exact value with another in a column with the StrikeQL replace command."
 tags: [StrikeQL, Commands, replace]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # replace
@@ -29,21 +29,21 @@ Values in quotes can contain the words `WITH` and `IN`.
 
 ## Examples
 
-{% code title="Windows Data View | names for the event levels" %}
+{% code title="Windows Data View | the Windows level names for the OCSF severities" %}
 ```strikeql
-winlog.channel = "Application"
-| replace "2" WITH "Error" IN winlog.level
-| replace "3" WITH "Warning" IN winlog.level
-| replace "4" WITH "Information" IN winlog.level
-| stats count by winlog.level
+metadata.log_source = "Application"
+| replace "High" WITH "Error" IN severity
+| replace "Medium" WITH "Warning" IN severity
+| replace "Informational" WITH "Information" IN severity
+| stats count by severity
 ```
 {% endcode %}
 
 {% code title="Windows Data View | one label for two PowerShell channels" %}
 ```strikeql
-winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational")
-| replace "Microsoft-Windows-PowerShell/Operational" WITH "Windows PowerShell" IN winlog.channel
-| stats count by winlog.channel
+metadata.log_source IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational")
+| replace "Microsoft-Windows-PowerShell/Operational" WITH "Windows PowerShell" IN metadata.log_source
+| stats count by metadata.log_source
 ```
 {% endcode %}
 

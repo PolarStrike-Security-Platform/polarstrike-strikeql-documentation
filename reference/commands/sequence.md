@@ -2,7 +2,7 @@
 description: "Find events that happen in a set order for the same key with the StrikeQL sequence command."
 tags: [StrikeQL, Commands, sequence, Detection]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # sequence
@@ -43,15 +43,15 @@ Each key is read once, in time order, and each stage takes the first event that 
 
 {% code title="Windows Data View | a service set to disabled and then stopped, within an hour" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id IN (7040, 7036)
-| sequence BY device.hostname, winlog.event_data.param1 [winlog.event_id = "7040" AND winlog.event_data.param3 = "disabled"] THEN [winlog.event_id = "7036" AND winlog.event_data.param2 = "stopped"] WITHIN 1h
+metadata.log_source = "System" AND metadata.event_code IN ("7040", "7036")
+| sequence BY device.hostname, win_service.name [metadata.event_code = "7040" AND win_service.service_start_type = "disabled"] THEN [metadata.event_code = "7036" AND unmapped.EventData.param2 = "stopped"] WITHIN 1h
 ```
 {% endcode %}
 
 {% code title="Windows Data View | a PowerShell engine start, a provider start and a script block on one host" %}
 ```strikeql
-winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND winlog.event_id IN (400, 600, 4104, 403)
-| sequence BY device.hostname [winlog.event_id = "400"] THEN [winlog.event_id = "600"] THEN [winlog.event_id = "4104"] UNTIL [winlog.event_id = "403"] WITHIN 10m
+metadata.log_source IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND metadata.event_code IN ("400", "600", "4104", "403")
+| sequence BY device.hostname [metadata.event_code = "400"] THEN [metadata.event_code = "600"] THEN [metadata.event_code = "4104"] UNTIL [metadata.event_code = "403"] WITHIN 10m
 ```
 {% endcode %}
 

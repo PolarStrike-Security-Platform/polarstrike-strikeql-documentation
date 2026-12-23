@@ -2,7 +2,7 @@
 description: "Write eval and where expressions: values, field references, arithmetic, comparison, function calls, types and missing values."
 tags: [StrikeQL, Syntax, Expressions]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Expressions
@@ -11,8 +11,8 @@ An expression computes a value for each row. You write expressions in `eval` and
 
 {% code title="Windows Data View | label Application log levels with an expression" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level IN (2, 3)
-| eval kind = if(winlog.level = "2", "Error", "Warning"), crash = metadata.product.name = "Application Error"
+metadata.log_source = "Application" AND severity_id IN (3, 4)
+| eval kind = if(severity_id = 4, "Error", "Warning"), crash = metadata.log_provider = "Application Error"
 | stats count by kind, crash
 ```
 {% endcode %}
@@ -33,10 +33,10 @@ A name without quotes that is not followed by `(` is a field. Names contain lett
 
 | Form | Example | Meaning |
 | --- | --- | --- |
-| Dotted path | `winlog.event_data.param1` | The key `param1` inside `event_data` inside `winlog` |
+| Dotted path | `unmapped.EventData.param1` | The key `param1` inside `EventData` inside `unmapped` |
 | List position | `collector.inputs[0]` | The first item of a list |
 | Every list item | `collector.inputs[*].kind` | The `kind` of every item, as several values |
-| Quoted key step | `winlog.event_data['param1']` | A key written as a quoted name |
+| Quoted key step | `unmapped.EventData['param1']` | A key written as a quoted name |
 | Quoted name | `'event.original'` | A document field named exactly as written |
 | Record field | `@timestamp`, `_index`, `_message` | A field that the Indexer keeps for every record |
 
@@ -73,14 +73,14 @@ The filter operators `:`, `IN`, `LIKE`, `=~`, `STARTSWITH`, `ENDSWITH`, `CONTAIN
 * `<`, `<=`, `>` and `>=` order numbers, times, durations and text. Comparing two values of types that cannot be ordered together is refused when the editor knows both types.
 
 {% hint style="warning" %}
-Many fields that a pack reads from text hold text, even when they look like numbers. On the **Windows** Data View, `winlog.event_id` and `winlog.level` are text. In expressions, compare them with quoted values, as the shipped Detection Rules do (`winlog.event_id = "7040"`), or convert them first with `tonumber()`. The filter compares number-like values by value, so `winlog.event_id = 7040` works before the first `|`.
+Many fields that a pack reads from text hold text, even when they look like numbers. On the **Windows** Data View, `metadata.event_code` is text, while `severity_id` and `logon_type_id` are numbers. In expressions, compare the event ID with a quoted value, as the shipped Detection Rules do (`metadata.event_code = "7040"`), or convert it first with `tonumber()`. The filter compares number-like values by value, so `metadata.event_code = 7040` works before the first `|`.
 {% endhint %}
 
 {% code title="Windows Data View | in where, compare the event ID as text" %}
 ```strikeql
-winlog.channel = "System"
-| where winlog.event_id = "7040"
-| stats count by winlog.event_data.param1
+metadata.log_source = "System"
+| where metadata.event_code = "7040"
+| stats count by win_service.name
 ```
 {% endcode %}
 
@@ -96,7 +96,7 @@ Anything else, such as adding two times, is refused.
 
 {% code title="Windows Data View | seconds between the event and its arrival at the Indexer" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | eval delay_seconds = _ingest_at - @timestamp
 | stats avg(delay_seconds) AS avg_delay, max(delay_seconds) AS max_delay by device.hostname
 ```
@@ -108,8 +108,8 @@ winlog.channel = "System"
 
 {% code title="Windows Data View | an argument given by name" %}
 ```strikeql
-winlog.channel = "Application"
-| stats count AS events by metadata.product.name
+metadata.log_source = "Application"
+| stats count AS events by metadata.log_provider
 | eventstats sum(events) AS total
 | eval share_pct = round(100 * events / total, precision = 1)
 | sort -events
@@ -133,9 +133,9 @@ A field that a row lacks is null. Expressions treat null as unknown:
 
 {% code title="Windows Data View | records that are not application crashes" %}
 ```strikeql
-winlog.channel = "Application"
-| where isnull(application.name)
-| stats count by metadata.product.name
+metadata.log_source = "Application"
+| where isnull(unmapped.EventData.AppName)
+| stats count by metadata.log_provider
 | sort -count
 ```
 {% endcode %}
@@ -156,7 +156,7 @@ The editor checks the types of every expression before the query runs:
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| A `where` that should match returns no rows | A text field is compared with a number, such as `winlog.event_id = 7040` | Quote the value: `winlog.event_id = "7040"`, or use `tonumber()` |
+| A `where` that should match returns no rows | A text field is compared with a number, such as `metadata.event_code = "7040"` | Quote the value: `metadata.event_code = "7040"`, or use `tonumber()` |
 | unknown function 'lowercase' | The function name does not exist | Use the name the hint suggests, here `lower` |
 | A message that an aggregate is used outside stats | `count()`, `dc()` or another aggregate stands in `eval` or `where` | Summarize in `stats` or `eventstats`, then use the result column |
 | A message that the argument has the wrong type | A function received text where it needs a number, or the other way round | Convert the value with `tonumber()` or `tostring()` |

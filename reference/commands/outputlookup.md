@@ -2,7 +2,7 @@
 description: "Replace the content of a lookup table with the result of a query, using the StrikeQL outputlookup command."
 tags: [StrikeQL, Commands, outputlookup, Writes]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # outputlookup
@@ -47,7 +47,7 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | hosts with service start type changes, kept as a lookup" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.event_code = "7040"
 | stats count AS changes by device.hostname
 | outputlookup windows_hosts_with_service_changes key=device.hostname
 ```
@@ -55,7 +55,7 @@ winlog.channel = "System" AND winlog.event_id = 7040
 
 {% code title="Windows Data View | use the list in a later search" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND device.hostname IN lookup("windows_hosts_with_service_changes")
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND device.hostname IN lookup("windows_hosts_with_service_changes")
 ```
 {% endcode %}
 

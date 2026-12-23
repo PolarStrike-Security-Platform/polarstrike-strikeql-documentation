@@ -2,7 +2,7 @@
 description: "Add simple, weighted or exponential moving averages to a result with the StrikeQL trendline command."
 tags: [StrikeQL, Commands, trendline]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # trendline
@@ -40,7 +40,7 @@ Sort the rows first.
 
 {% code title="Windows Data View | a six-hour moving average of System events" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | timechart span=1h count AS events
 | trendline sma6(events) AS events_trend
 ```
@@ -48,7 +48,7 @@ winlog.channel = "System"
 
 {% code title="Metrics Data View | smoothed CPU use of the Nodes" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.load"
 | timechart span=15m avg(host.cpu_percent) AS cpu
 | trendline ema4(cpu)
 ```

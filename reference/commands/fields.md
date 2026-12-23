@@ -2,7 +2,7 @@
 description: "Keep or remove columns, and set their order, with the StrikeQL fields command, also written table."
 tags: [StrikeQL, Commands, fields, table]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # fields and table
@@ -34,17 +34,17 @@ A column you list stays in the result even when no row has it. Its cells are the
 
 {% code title="Windows Data View | the newest update events in a short table" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-WindowsUpdateClient"
-| fields @timestamp, device.hostname, winlog.event_id, winlog.event_data.updateTitle
+metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-WindowsUpdateClient"
+| fields @timestamp, device.hostname, metadata.event_code, unmapped.EventData.updateTitle
 | sort -@timestamp
 | head 20
 ```
 {% endcode %}
 
-{% code title="Windows Data View | drop the raw event and the collection details" %}
+{% code title="Windows Data View | drop the raw event" %}
 ```strikeql
-winlog.channel = "Windows PowerShell"
-| table - event.original, input, ingested_via
+metadata.log_source = "Windows PowerShell"
+| table - raw_data
 ```
 {% endcode %}
 

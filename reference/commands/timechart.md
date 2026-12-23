@@ -2,7 +2,7 @@
 description: "Sum up rows in fixed time buckets with the StrikeQL timechart command, for charts over time."
 tags: [StrikeQL, Commands, timechart]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # timechart
@@ -36,7 +36,8 @@ updatedAt: "2026-12-05"
 
 * `_time` is the start of the bucket, in UTC. Buckets line up with whole spans counted from 1 January 1970.
 * Split columns are sorted by name. A null split value is named `(null)`, and empty text `(empty)`.
-* A bucket with no rows for a split value has an empty cell.
+* When `timechart` is the last command, a search, a dashboard panel or a report shows a row for every bucket of its time range. A count, a sum or a distinct count with no rows behind it is 0, for a whole bucket and for a split value, so a chart never skips an interval. Any other aggregate, such as an average, leaves that cell empty, and a line breaks there.
+* Detection rules and scheduled deliveries get only the buckets that have rows. There, a bucket with no rows for a split value has an empty cell.
 * The time comes from `@timestamp` on Atlas Indexes.
 
 ## Limits
@@ -47,22 +48,22 @@ The result can have at most 256 columns. More is refused as over a limit.
 
 {% code title="Windows Data View | events per hour by channel" %}
 ```strikeql
-winlog.channel IN ("System", "Application", "Windows PowerShell")
-| timechart span=1h count by winlog.channel
+metadata.log_source IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by metadata.log_source
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | average CPU per Node every 15 minutes" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| timechart span=15m avg(host.cpu_percent) by instance
+event.action = "node.load"
+| timechart span=15m avg(host.cpu_percent) by service.instance
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | records taken in and the slowest query, per hour" %}
 ```strikeql
-data_stream = "polarstrike.indexer.metrics"
-| timechart span=1h increase(ingest.records_total) AS records, max(query.duration_max_ms) AS slowest_query_ms
+event.action = "indexer.load"
+| timechart span=1h increase(ingest.records_total) AS records, max(query.longest_ms) AS slowest_query_ms
 ```
 {% endcode %}
 

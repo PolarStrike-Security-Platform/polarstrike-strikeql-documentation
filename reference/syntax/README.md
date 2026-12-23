@@ -2,7 +2,7 @@
 description: "Understand the two parts of StrikeQL syntax, the filter and the expressions inside commands, and how operator precedence works in each."
 tags: [StrikeQL, Syntax, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Syntax
@@ -14,8 +14,8 @@ A StrikeQL query is a filter followed by zero or more pipeline stages, each afte
 
 {% code title="Windows Data View | a filter, then expressions" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.event_id = 1000
-| eval program = lower(application.name)
+metadata.log_source = "Application" AND metadata.event_code = "1000"
+| eval program = lower(unmapped.EventData.AppName)
 | where program = "msedge.exe" OR program = "explorer.exe"
 | stats count AS crashes by device.hostname, program
 ```

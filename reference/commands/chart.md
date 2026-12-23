@@ -2,7 +2,7 @@
 description: "Sum up rows into a table of one field against another with the StrikeQL chart command."
 tags: [StrikeQL, Commands, chart]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # chart
@@ -36,15 +36,15 @@ The `OVER` field comes first. The other columns follow the same layout as in [ti
 
 {% code title="Windows Data View | event levels per channel" %}
 ```strikeql
-winlog.channel IN ("System", "Application")
-| chart count over winlog.channel by winlog.level
+metadata.log_source IN ("System", "Application")
+| chart count over metadata.log_source by severity_id
 ```
 {% endcode %}
 
 {% code title="Windows Data View | firewall events per event ID and host" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-| chart count AS events over winlog.event_id by device.hostname
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
+| chart count AS events over metadata.event_code by device.hostname
 ```
 {% endcode %}
 

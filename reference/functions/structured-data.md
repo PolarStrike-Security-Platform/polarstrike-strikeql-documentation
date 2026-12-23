@@ -2,7 +2,7 @@
 description: "Read JSON text and structured values in StrikeQL with parse_json, to_json, isjson and spath."
 tags: [StrikeQL, Functions, JSON]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Structured data functions
@@ -13,9 +13,9 @@ These functions turn JSON text into structured values and back, and read values 
 
 | Signature | Returns | What it does | Example |
 | --- | --- | --- | --- |
-| `parse_json(value: string)` | any | Turns JSON text into an object, list, text, number, true or false, or null. Invalid JSON gives null. Also `fromjson`. | `parse_json(winlog.event_data.Json)` |
+| `parse_json(value: string)` | any | Turns JSON text into an object, list, text, number, true or false, or null. Invalid JSON gives null. Also `fromjson`. | `parse_json(unmapped.EventData.Json)` |
 | `to_json(value: any)` | string | Writes a value as JSON, with object keys in alphabetical order. Accepts null. Also `tojson`. | `to_json(collector.inputs)` |
-| `isjson(value: string)` | bool | True when the text is valid JSON with no repeated keys. Null gives false. Also `is_json` and `json_valid`. | `isjson(winlog.event_data.Json)` |
+| `isjson(value: string)` | bool | True when the text is valid JSON with no repeated keys. Null gives false. Also `is_json` and `json_valid`. | `isjson(unmapped.EventData.Json)` |
 | `spath(value: any, path: string)` | any | Reads one value from JSON text or a structured value, and keeps its JSON type. A path that is not there gives null. | `spath(collector, "inputs[*].kind")` |
 
 ## spath paths
@@ -34,9 +34,9 @@ A path can be at most 64 KiB long and have at most 256 steps.
 
 {% code title="Metrics Data View | the input kinds of each Node, as JSON" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.state"
 | eval input_kinds = to_json(spath(collector, "inputs[*].kind"))
-| stats latest(input_kinds) AS input_kinds by instance
+| stats latest(input_kinds) AS input_kinds by service.instance
 ```
 {% endcode %}
 

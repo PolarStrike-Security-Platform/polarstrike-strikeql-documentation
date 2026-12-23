@@ -2,7 +2,7 @@
 description: "Turn key=value text into columns while a query runs, with the StrikeQL extract command and its other name kv."
 tags: [StrikeQL, Commands, extract, kv, Extraction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # extract
@@ -39,8 +39,8 @@ Each option can appear once, and neither delimiter can be empty. Any other optio
 
 {% code title="Windows Data View | every key of the PowerShell engine details" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
-| eval pairs = replace(winlog.event_data.param3, "\s+", " ")
+metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
+| eval pairs = replace(unmapped.EventData.details, "\s+", " ")
 | extract field=pairs
 | stats count AS engines by HostName, EngineVersion
 ```

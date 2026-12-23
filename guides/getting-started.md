@@ -2,7 +2,7 @@
 description: "Run your first StrikeQL searches in Atlas Discover: pick the data, filter records, then count and chart them with a pipeline."
 tags: [StrikeQL, Quickstart, Discover]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Quickstart
@@ -21,12 +21,12 @@ In this quickstart you search Windows System events in Atlas **Discover**, narro
 <figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-search-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-search.webp" alt="Discover with the Windows Data View, a search for System events in the search bar, the time range, Search, and the matching records under the histogram"></picture><figcaption><p>A search lists the matching records under the histogram.</p></figcaption></figure>
 
 1. **Data view**: in Atlas, go to **Discover** and pick **Windows**.
-2. **Search query**: type `winlog.channel = "System"`.
+2. **Search query**: type `metadata.log_source = "System"`.
 3. **Time range**: pick **Last 7 days**. **Discover** sends the time range with the search, so you do not write it in the query.
 4. **Search** runs the search. It turns on once the query has been checked.
 5. **Documents** lists the matching records, newest first, with their number. Select a record to see all its fields.
 
-`winlog.channel` is a field of the event: the Windows pack writes the name of the Windows log into it. `=` compares the whole value and ignores letter case.
+`metadata.log_source` is a field of the event: the Windows pack writes the name of the Windows log into it. `=` compares the whole value and ignores letter case.
 
 ## Narrow the search
 
@@ -36,19 +36,19 @@ Keep only the events of the Service Control Manager, the part of Windows that st
 
 {% code title="Windows Data View | events of the Service Control Manager" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager"
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager"
 ```
 {% endcode %}
 
-`metadata.product.name` holds the name of the Windows component that wrote the event. `AND` keeps the records that match both terms.
+`metadata.log_provider` holds the name of the Windows component that wrote the event. `AND` keeps the records that match both terms.
 
-You can also add a term from the field list. Under **Available fields**, select a field, such as `winlog.event_id`:
+You can also add a term from the field list. Under **Available fields**, select a field, such as `metadata.event_code`:
 
 1. **Top 9 values** lists the most common values of the field in the matching records, with the share of each. The number in the title is how many values it lists.
 2. **Filter for** adds the value to your query with `AND`, and runs the search again.
 3. **Filter out** adds the value inside `NOT ( )`, and runs the search again.
 
-`7040` is the Windows event for a service whose start type changed. `winlog.event_data.param1` holds the name of the service, `winlog.event_data.param2` its old start type and `winlog.event_data.param3` its new one.
+`7040` is the Windows event for a service whose start type changed. `win_service.name` holds the name of the service, `unmapped.EventData.param2` its old start type and `win_service.service_start_type` its new one.
 
 ## Count with a pipeline
 
@@ -58,8 +58,8 @@ Add `|` and a command. Everything before the first `|` picks records. Each stage
 
 {% code title="Windows Data View | the services whose start type changed most often" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
-| stats count AS changes by winlog.event_data.param1
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
+| stats count AS changes by win_service.name
 | sort -changes
 | head 10
 ```
@@ -75,12 +75,12 @@ winlog.channel = "System" AND metadata.product.name = "Service Control Manager" 
 
 {% code title="Windows Data View | start type changes per day, by new start type" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
-| timechart span=1d count by winlog.event_data.param3
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
+| timechart span=1d count by win_service.service_start_type
 ```
 {% endcode %}
 
-1. **Visualization** draws one series for each value of `winlog.event_data.param3`, the new start type, such as `auto start`, `demand start` or `disabled`. `timechart span=1d` counts the records in each day.
+1. **Visualization** draws one series for each value of `win_service.service_start_type`, the new start type, such as `auto start`, `demand start` or `disabled`. `timechart span=1d` counts the records in each day.
 2. **Statistics** shows the same numbers as a table, with a `_time` column for the start of each day.
 
 ## Save the search

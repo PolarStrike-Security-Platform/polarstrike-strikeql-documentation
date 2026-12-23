@@ -2,7 +2,7 @@
 description: "Learn what StrikeQL is, where you write it, how a query runs, and where to start reading."
 tags: [StrikeQL, Overview]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # StrikeQL
@@ -30,8 +30,8 @@ The editor marks mistakes as you type. When you run the query, the Control Plane
 
 {% code title="Windows Data View | the busiest System event IDs" %}
 ```strikeql
-winlog.channel = "System"
-| stats count AS events, dc(device.hostname) AS hosts by winlog.event_id
+metadata.log_source = "System"
+| stats count AS events, dc(device.hostname) AS hosts by metadata.event_code
 | sort -events
 | head 10
 ```

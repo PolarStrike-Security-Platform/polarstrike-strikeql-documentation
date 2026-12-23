@@ -2,7 +2,7 @@
 description: "Turn rows into columns with the StrikeQL transpose command."
 tags: [StrikeQL, Commands, transpose]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # transpose
@@ -31,8 +31,8 @@ A `column` column with the names of the input columns, then one column for each 
 
 {% code title="Windows Data View | a one-row summary, shown top to bottom" %}
 ```strikeql
-winlog.channel = "System"
-| stats count AS events, dc(winlog.event_id) AS event_ids, dc(metadata.product.name) AS providers, dc(device.hostname) AS hosts
+metadata.log_source = "System"
+| stats count AS events, dc(metadata.event_code) AS event_ids, dc(metadata.log_provider) AS providers, dc(device.hostname) AS hosts
 | transpose
 ```
 {% endcode %}
@@ -40,7 +40,7 @@ winlog.channel = "System"
 {% code title="Windows Data View | the three busiest channels side by side" %}
 ```strikeql
 *
-| stats count AS events, dc(winlog.event_id) AS event_ids, dc(metadata.product.name) AS providers by winlog.channel
+| stats count AS events, dc(metadata.event_code) AS event_ids, dc(metadata.log_provider) AS providers by metadata.log_source
 | sort -events
 | transpose 3
 ```

@@ -2,7 +2,7 @@
 description: "Write the filter of a StrikeQL query with free text, field:value matches, exact matches and the match-all wildcard."
 tags: [StrikeQL, Syntax, Search]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Search
@@ -33,20 +33,20 @@ Words side by side must all match, so `powershell engine` finds records that con
 
 | Stored value | Rule | Matches | Does not match |
 | --- | --- | --- | --- |
-| Text | The value appears in the text, ignoring case | `metadata.product.name:powershell` matches `PowerShell` and `Microsoft-Windows-PowerShell` | `winlog.channel:systems` does not match `System` |
-| Number | Equal by value, when both sides are numbers | `winlog.event_id:4104` matches `4104` | `winlog.event_id:410` does not match `4104` |
-| Any, value with `*` or `?` | A wildcard pattern over the whole value, ignoring case | `winlog.channel:*PowerShell*` | `winlog.channel:PowerShell*` does not match `Windows PowerShell` |
-| Any, value `*` | The field is present | `winlog.event_data.ScriptBlockText:*` | |
+| Text | The value appears in the text, ignoring case | `metadata.log_provider:powershell` matches `PowerShell` and `Microsoft-Windows-PowerShell` | `metadata.log_source:systems` does not match `System` |
+| Number | Equal by value, when both sides are numbers | `metadata.event_code:4104` matches `4104` | `metadata.event_code:410` does not match `4104` |
+| Any, value with `*` or `?` | A wildcard pattern over the whole value, ignoring case | `metadata.log_source:*PowerShell*` | `metadata.log_source:PowerShell*` does not match `Windows PowerShell` |
+| Any, value `*` | The field is present | `script.script_content:*` | |
 | IP address, value is a CIDR block | The address is inside the block | `src_endpoint.ip:127.0.0.0/8` | |
 
 {% code title="Windows Data View | PowerShell script blocks, written with colon matches" %}
 ```strikeql
-winlog.channel:PowerShell winlog.event_id:4104
+metadata.log_source:PowerShell metadata.event_code:4104
 ```
 {% endcode %}
 
 {% hint style="warning" %}
-A colon match on text finds the value anywhere inside the text. `metadata.product.name:power` also matches `Microsoft-Windows-PowerShell`. Use `=` for the whole value, `STARTSWITH` for the start of it, or a regular expression with `\b` for a whole word.
+A colon match on text finds the value anywhere inside the text. `metadata.log_provider:power` also matches `Microsoft-Windows-PowerShell`. Use `=` for the whole value, `STARTSWITH` for the start of it, or a regular expression with `\b` for a whole word.
 {% endhint %}
 
 ## Exact match
@@ -55,7 +55,7 @@ A colon match on text finds the value anywhere inside the text. `metadata.produc
 
 {% code title="Windows Data View | an exact channel and event ID" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.event_code = "7040"
 ```
 {% endcode %}
 

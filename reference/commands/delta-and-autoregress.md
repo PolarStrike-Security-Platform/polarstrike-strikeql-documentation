@@ -2,7 +2,7 @@
 description: "Compare each row with a row before it using the StrikeQL delta and autoregress commands."
 tags: [StrikeQL, Commands, delta, autoregress]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # delta and autoregress
@@ -34,7 +34,7 @@ The first `p` rows get an empty value, because there is no row that far back. So
 
 {% code title="Windows Data View | the change in System events from hour to hour" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | timechart span=1h count AS events
 | delta events AS change
 ```
@@ -42,7 +42,7 @@ winlog.channel = "System"
 
 {% code title="Metrics Data View | each Indexer's records next to the hour before" %}
 ```strikeql
-data_stream = "polarstrike.indexer.metrics"
+event.action = "indexer.load"
 | timechart span=1h increase(ingest.records_total) AS records
 | autoregress records p=1
 | eval growth = records - records_p1

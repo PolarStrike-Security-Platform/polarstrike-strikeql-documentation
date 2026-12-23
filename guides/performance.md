@@ -2,7 +2,7 @@
 description: "See what a StrikeQL search will read before you run it, read how a pipeline ran, and write queries that read less and finish sooner."
 tags: [StrikeQL, Performance, Explain]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Keep queries fast
@@ -45,16 +45,16 @@ Terms before the first `|` let the Indexers skip stored data and records. A `whe
 
 {% code title="Windows Data View | slower: the event ID is tested after every System record is read" %}
 ```strikeql
-winlog.channel = "System"
-| where winlog.event_id = "7040"
-| stats count AS changes by winlog.event_data.param1
+metadata.log_source = "System"
+| where metadata.event_code = "7040"
+| stats count AS changes by win_service.name
 ```
 {% endcode %}
 
 {% code title="Windows Data View | faster: the filter picks the records first" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
-| stats count AS changes by winlog.event_data.param1
+metadata.log_source = "System" AND metadata.event_code = "7040"
+| stats count AS changes by win_service.name
 ```
 {% endcode %}
 
@@ -74,21 +74,21 @@ A search that finds its queue full waits its turn. The wait counts toward the qu
 A pipeline keeps its rows in a table of at most 256 columns. How many columns it starts with depends on its commands:
 
 * When the pipeline builds a new table from named fields, the Indexer loads only the fields it names, plus `@timestamp`, `_severity`, `_message` and `_index`. These commands build a new table: `stats`, `timechart`, `chart`, `top`, `rare`, `xyseries`, `transaction`, `sequence`, `table` or `fields` with a list of names, `makeresults` and `inputlookup`.
-* Otherwise the table starts with every field the matching records carry. Windows events carry many different `winlog.event_data` fields, so thousands of events can carry more than 256.
+* Otherwise the table starts with every field the matching records carry. Windows events carry many different `unmapped.EventData` fields, so thousands of events can carry more than 256.
 
 A pipeline that keeps whole records, such as one that ends with `| head 20`, keeps every field. So does a pipeline where one of these stages comes before the first table-building command: `fields -`, `fillnull` without a field list, `addtotals`, `transpose`, `untable`, a wildcard in `fields`, `rename` or `foreach`, or `rename` to a name nothing else uses.
 
 {% code title="Windows Data View | may pass 256 columns: whole records of every System event" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | head 20
 ```
 {% endcode %}
 
 {% code title="Windows Data View | stays small: only the named fields are loaded" %}
 ```strikeql
-winlog.channel = "System"
-| table @timestamp, device.hostname, metadata.product.name, winlog.event_id, _message
+metadata.log_source = "System"
+| table @timestamp, device.hostname, metadata.log_provider, metadata.event_code, _message
 | head 20
 ```
 {% endcode %}
@@ -117,8 +117,8 @@ Exact functions keep every distinct value in memory. Their approximate forms use
 
 {% code title="Windows Data View | approximate number of distinct script blocks per hour" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
-| timechart span=1h estdc(winlog.event_data.ScriptBlockId) AS script_blocks
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
+| timechart span=1h estdc(script.uid) AS script_blocks
 ```
 {% endcode %}
 

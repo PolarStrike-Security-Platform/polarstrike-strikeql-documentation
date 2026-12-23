@@ -2,7 +2,7 @@
 description: "Split text into columns by the fixed text between values, with the StrikeQL dissect command."
 tags: [StrikeQL, Commands, dissect, Extraction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # dissect
@@ -44,8 +44,8 @@ In the template:
 
 {% code title="Windows Data View | how PowerShell engines changed state" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
-| eval states = trim(replace(winlog.event_data.param3, "\s+", " "))
+metadata.log_source = "Windows PowerShell" AND metadata.event_code IN ("400", "403")
+| eval states = trim(replace(unmapped.EventData.details, "\s+", " "))
 | dissect field=states "NewEngineState=%{new_state} PreviousEngineState=%{previous_state} %{}"
 | stats count AS changes by previous_state, new_state
 ```
@@ -55,8 +55,8 @@ The `eval` stage turns every run of spaces, tabs and line breaks into one space,
 
 {% code title="Windows Data View | the provider name, read from the start of the raw event" %}
 ```strikeql
-winlog.channel = "Windows PowerShell"
-| dissect field=event.original "<Event %{}<Provider Name='%{provider}'%{}"
+metadata.log_source = "Windows PowerShell"
+| dissect field=raw_data "<Event %{}<Provider Name='%{provider}'%{}"
 | stats count by provider
 ```
 {% endcode %}

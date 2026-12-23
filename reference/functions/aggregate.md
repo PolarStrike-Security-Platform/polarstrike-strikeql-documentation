@@ -2,7 +2,7 @@
 description: "Summarize groups of rows in StrikeQL with count, sum, avg, percentiles, rate, latest, values and the other aggregate functions."
 tags: [StrikeQL, Functions, Aggregate]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Aggregate functions
@@ -10,7 +10,7 @@ updatedAt: "2026-12-05"
 Aggregate functions compute one value for each group in `stats`, `eventstats`, `streamstats`, `timechart` and `chart`, and inside `defagg`. The argument must be a field. To aggregate a calculation, compute it with `eval` first.
 
 {% hint style="warning" %}
-The number aggregates (`sum`, `avg`, `min`, `max`, `range`, percentiles, variance, `rate`, `increase`) use only number values. A field that holds numbers as text, such as `winlog.event_id`, adds nothing. Convert it first: `eval event_number = tonumber(winlog.event_id)`.
+The number aggregates (`sum`, `avg`, `min`, `max`, `range`, percentiles, variance, `rate`, `increase`) use only number values. A field that holds numbers as text, such as `metadata.event_code`, adds nothing. Convert it first: `eval event_number = tonumber(metadata.event_code)`.
 {% endhint %}
 
 ## Counting
@@ -77,8 +77,8 @@ Counter values must not be negative, and each row needs a valid time.
 
 {% code title="Windows Data View | error events per program, with hosts and last time" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level = 2
-| stats count AS errors, dc(device.hostname) AS host_count, latest(@timestamp) AS last_error, values(winlog.event_id) AS event_ids by metadata.product.name
+metadata.log_source = "Application" AND severity_id = 4
+| stats count AS errors, dc(device.hostname) AS host_count, latest(@timestamp) AS last_error, values(metadata.event_code) AS event_ids by metadata.log_provider
 | sort -errors
 | head 10
 ```
@@ -86,15 +86,15 @@ winlog.channel = "Application" AND winlog.level = 2
 
 {% code title="Metrics Data View | CPU spread per Node" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| stats count, avg(host.cpu_percent) AS avg_cpu, median(host.cpu_percent) AS median_cpu, perc95(host.cpu_percent) AS p95_cpu, max(host.cpu_percent) AS max_cpu, stdev(host.cpu_percent) AS stdev_cpu by instance
+event.action = "node.load"
+| stats count, avg(host.cpu_percent) AS avg_cpu, median(host.cpu_percent) AS median_cpu, perc95(host.cpu_percent) AS p95_cpu, max(host.cpu_percent) AS max_cpu, stdev(host.cpu_percent) AS stdev_cpu by service.instance
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | records each Indexer takes in per second" %}
 ```strikeql
-data_stream = "polarstrike.indexer.metrics"
-| stats rate(ingest.records_total) AS records_per_second, increase(ingest.records_total) AS records by instance
+event.action = "indexer.load"
+| stats rate(ingest.records_total) AS records_per_second, increase(ingest.records_total) AS records by service.instance
 ```
 {% endcode %}
 

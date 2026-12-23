@@ -2,7 +2,7 @@
 description: "Set the time window of a StrikeQL query with the time picker, earliest= and latest=, and relative times, and filter on time fields."
 tags: [StrikeQL, Syntax, Time]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Time ranges
@@ -11,7 +11,7 @@ Every query runs over a time window. The window applies to the main time field o
 
 | Index | Main time field |
 | --- | --- |
-| Atlas Indexes: `internal`, `metrics`, `audit`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
+| Atlas Indexes: `internal`, `metrics`, `audit`, `access`, `alerts`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
 | Any other Index | `_ingest_at`: when the Indexer accepted the record |
 
 ## Where the window comes from
@@ -25,14 +25,14 @@ When both are set, the query reads only the time they share: the later of the tw
 
 {% code title="Windows Data View | the last 30 minutes, whatever the time picker says" %}
 ```strikeql
-earliest=now-30m latest=now winlog.channel = "Windows PowerShell"
+earliest=now-30m latest=now metadata.log_source = "Windows PowerShell"
 ```
 {% endcode %}
 
 {% code title="Everything Data View | yesterday, midnight to midnight UTC, on the windows Index" %}
 ```strikeql
-from index=windows earliest=now-1d/d latest=now/d winlog.channel = "System"
-| stats count by winlog.event_id
+from index=windows earliest=now-1d/d latest=now/d metadata.log_source = "System"
+| stats count by metadata.event_code
 | sort -count
 ```
 {% endcode %}
@@ -63,7 +63,7 @@ Compare a time field with an RFC 3339 time, or with a number of seconds since 19
 
 {% code title="Windows Data View | System events in one day" %}
 ```strikeql
-winlog.channel = "System" AND @timestamp:["2026-12-04T00:00:00Z" TO "2026-12-05T00:00:00Z"}
+metadata.log_source = "System" AND @timestamp:["2026-12-04T00:00:00Z" TO "2026-12-05T00:00:00Z"}
 ```
 {% endcode %}
 
@@ -71,9 +71,9 @@ In expressions you can add and subtract durations and times. See [Expressions](e
 
 {% code title="Windows Data View | service start type changes older than six hours" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.event_code = "7040"
 | where @timestamp < relative_time(now(), "-6h")
-| fields @timestamp, device.hostname, winlog.event_data.param1, winlog.event_data.param2, winlog.event_data.param3
+| fields @timestamp, device.hostname, win_service.name, unmapped.EventData.param2, win_service.service_start_type
 ```
 {% endcode %}
 

@@ -2,7 +2,7 @@
 description: "Add the columns of a subsearch to the rows that share a key with the StrikeQL join command."
 tags: [StrikeQL, Commands, join, Subsearch]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # join
@@ -35,10 +35,10 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | hosts with both service changes and PowerShell script blocks" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.event_code = "7040"
 | stats count AS service_changes by device.hostname
 | join device.hostname [
-    winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
+    metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
     | stats count AS script_blocks by device.hostname
   ]
 | sort -script_blocks
@@ -47,7 +47,7 @@ winlog.channel = "System" AND winlog.event_id = 7040
 
 {% code title="Everything Data View | Node CPU next to the audit events, keeping Nodes without events" %}
 ```strikeql
-from index=metrics data_stream = "polarstrike.node.metrics"
+from index=metrics event.action = "node.load"
 | stats avg(host.cpu_percent) AS avg_cpu by _realm_id
 | join type=left _realm_id [
     from index=audit *

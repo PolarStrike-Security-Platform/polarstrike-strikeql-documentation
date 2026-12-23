@@ -2,7 +2,7 @@
 description: "Sum up rows into groups with the StrikeQL stats command: counts, totals, percentiles and lists per group."
 tags: [StrikeQL, Commands, stats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # stats
@@ -42,23 +42,23 @@ One row for each different set of `BY` values, with the `BY` columns first and t
 {% code title="Windows Data View | events per channel, with hosts and event IDs" %}
 ```strikeql
 *
-| stats count AS events, dc(device.hostname) AS host_count, dc(winlog.event_id) AS event_ids by winlog.channel
+| stats count AS events, dc(device.hostname) AS host_count, dc(metadata.event_code) AS event_ids by metadata.log_source
 | sort -events
 ```
 {% endcode %}
 
 {% code title="Windows Data View | services that changed start type, with the programs that changed them" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
-| stats count AS changes, values(winlog.event_data.param2) AS from_type, values(winlog.event_data.param3) AS to_type by winlog.event_data.param1
+metadata.log_source = "System" AND metadata.event_code = "7040"
+| stats count AS changes, values(unmapped.EventData.param2) AS from_type, values(win_service.service_start_type) AS to_type by win_service.name
 | sort -changes
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | memory use per Node" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| stats avg(host.memory_percent) AS avg_memory, perc95(host.memory_percent) AS p95_memory, max(host.memory_percent) AS max_memory by instance
+event.action = "node.load"
+| stats avg(host.memory_percent) AS avg_memory, perc95(host.memory_percent) AS p95_memory, max(host.memory_percent) AS max_memory by service.instance
 | sort -p95_memory
 ```
 {% endcode %}

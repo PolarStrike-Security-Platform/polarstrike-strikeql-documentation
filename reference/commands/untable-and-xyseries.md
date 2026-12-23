@@ -2,7 +2,7 @@
 description: "Turn a wide table into rows of three with the StrikeQL untable command, or rows of three into a table with xyseries."
 tags: [StrikeQL, Commands, untable, xyseries]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # untable and xyseries
@@ -37,8 +37,8 @@ Both commands take exactly three field names. Any other number is refused.
 
 {% code title="Windows Data View | an hourly timechart per channel, as one row per hour and channel" %}
 ```strikeql
-winlog.channel IN ("System", "Application", "Windows PowerShell")
-| timechart span=1h count by winlog.channel
+metadata.log_source IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by metadata.log_source
 | untable _time channel events
 | where events > 0
 ```
@@ -47,8 +47,8 @@ winlog.channel IN ("System", "Application", "Windows PowerShell")
 {% code title="Windows Data View | a table of hosts by channel" %}
 ```strikeql
 *
-| stats count AS events by device.hostname, winlog.channel
-| xyseries device.hostname winlog.channel events
+| stats count AS events by device.hostname, metadata.log_source
+| xyseries device.hostname metadata.log_source events
 ```
 {% endcode %}
 

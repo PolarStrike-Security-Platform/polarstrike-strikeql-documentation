@@ -2,7 +2,7 @@
 description: "List the most and least common values of a field, with counts and shares, with the StrikeQL top and rare commands."
 tags: [StrikeQL, Commands, top, rare]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # top and rare
@@ -39,22 +39,22 @@ The columns are the `BY` fields, the counted field, `count` and `percent`.
 
 {% code title="Windows Data View | the ten most common System event IDs" %}
 ```strikeql
-winlog.channel = "System"
-| top 10 winlog.event_id
+metadata.log_source = "System"
+| top 10 metadata.event_code
 ```
 {% endcode %}
 
 {% code title="Windows Data View | the rarest Application providers on each host" %}
 ```strikeql
-winlog.channel = "Application"
-| rare 5 metadata.product.name by device.hostname
+metadata.log_source = "Application"
+| rare 5 metadata.log_provider by device.hostname
 ```
 {% endcode %}
 
 {% code title="Windows Data View | the services whose start type changes most often" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
-| top 20 winlog.event_data.param1
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
+| top 20 win_service.name
 ```
 {% endcode %}
 

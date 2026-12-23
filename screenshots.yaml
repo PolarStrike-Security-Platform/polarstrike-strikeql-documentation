@@ -3,7 +3,7 @@
 # -dark.webp variant. Pages reference .gitbook/assets/<file>. Searches are read-only; nothing is saved.
 
 - file: strikeql-quickstart-search.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -25,15 +25,15 @@
   alt: "Discover with the Windows Data View, a search for System events in the search bar, the time range, Search, and the matching records under the histogram"
   caption: "A search lists the matching records under the histogram."
 - file: strikeql-quickstart-filter.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
     - {wait_ms: 10000}
     - {wait_ms: 1500}
     - {wait_for: "role=button[name='Expand document']"}
-    - {fill: ["[aria-label='Search field names']", "winlog.event_id"]}
-    - {click: "[data-field-trigger='winlog.event_id']"}
+    - {fill: ["[aria-label='Search field names']", "metadata.event_code"]}
+    - {click: "[data-field-trigger='metadata.event_code']"}
     - {wait_for: "[data-slot=popover-content] >> role=button[name=/^Filter for/]"}
     - {hover: "[data-slot=popover-content] >> role=button[name=/^Filter for/] >> nth=0"}
     - {wait_ms: 600}
@@ -50,7 +50,7 @@
   alt: "The top values of the event ID field open from the field list in Discover, for the events of the Service Control Manager, with the Filter for and Filter out buttons of one value"
   caption: "Add a term to the query from a field's top values."
 - file: strikeql-quickstart-pipeline.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040%0A%7C%20stats%20count%20AS%20changes%20by%20winlog.event_data.param1%0A%7C%20sort%20-changes%0A%7C%20head%2010&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22%0A%7C%20stats%20count%20AS%20changes%20by%20unmapped.EventData.param1%0A%7C%20sort%20-changes%0A%7C%20head%2010&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -72,7 +72,7 @@
   alt: "A pipeline result in Discover with the Statistics view selected, the line that says how the result was made, and a table of services with how often their start type changed"
   caption: "A pipeline turns the records into a table."
 - file: strikeql-quickstart-timechart.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040%0A%7C%20timechart%20span%3D1d%20count%20by%20winlog.event_data.param3&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22%0A%7C%20timechart%20span%3D1d%20count%20by%20unmapped.EventData.param3&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -94,7 +94,7 @@
   alt: "A timechart result in Discover drawn as a chart, with one series for each start type that services were set to"
   caption: "timechart counts per day, with one series for each new start type."
 - file: strikeql-quickstart-save.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -123,7 +123,7 @@
     - {wait_ms: 10000}
     - {wait_ms: 10000}
     - {wait_ms: 1500}
-    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.chan"]}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "metadata.log_s"]}
     - {wait_for: "[data-testid=strikeql-suggestions]"}
     - {wait_ms: 800}
   callouts:
@@ -146,7 +146,7 @@
     - {wait_ms: 10000}
     - {wait_ms: 10000}
     - {wait_ms: 1500}
-    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"System\" | eval seconds = round("]}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "metadata.log_source = \"System\" | eval seconds = round("]}
     - {wait_for: "[data-testid=strikeql-suggestions]"}
     - {wait_ms: 800}
   callouts:
@@ -167,7 +167,7 @@
     - {wait_ms: 10000}
     - {wait_ms: 10000}
     - {wait_ms: 1500}
-    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"System\" | hed 10"]}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "metadata.log_source = \"System\" | hed 10"]}
     - {press: "Escape"}
     - {wait_ms: 1500}
   callouts:
@@ -189,7 +189,7 @@
     - {wait_ms: 10000}
     - {wait_ms: 10000}
     - {wait_ms: 1500}
-    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"System\"\n| stats count AS events by metadata.product.name\n| sort -events | hed 10"]}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "metadata.log_source = \"System\"\n| stats count AS events by metadata.log_provider\n| sort -events | hed 10"]}
     - {press: "Escape"}
     - {click: "role=button[name='Expand StrikeQL editor']"}
     - {wait_for: "role=dialog >> [data-testid=query-validation-feedback]"}
@@ -214,7 +214,7 @@
     - {wait_ms: 10000}
     - {wait_ms: 10000}
     - {wait_ms: 1500}
-    - {fill: ["role=combobox[name='Search query'] >> nth=0", "winlog.channel = \"Application\" AND application.name = \"C:\\Windows\\explorer.exe\""]}
+    - {fill: ["role=combobox[name='Search query'] >> nth=0", "metadata.log_source = \"Application\" AND unmapped.EventData.AppName = \"C:\\Windows\\explorer.exe\""]}
     - {press: "Escape"}
     - {click: "role=button[name='Expand StrikeQL editor']"}
     - {wait_for: "role=dialog >> [data-testid=query-validation-feedback]"}
@@ -232,7 +232,7 @@
   alt: "The large StrikeQL editor in Discover with a Windows path written with one backslash, the message under the editor that names the wrong escape and where it is, and Run search turned off"
   caption: "The check names the mistake and where it is, before anything runs."
 - file: strikeql-errors-refusal.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20device.hostname%20IN%20%5B%20winlog.channel%20%3D%20%22Application%22%20%7C%20fields%20device.hostname%20%5D&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20device.hostname%20IN%20%5B%20metadata.log_source%20%3D%20%22Application%22%20%7C%20fields%20device.hostname%20%5D&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -255,7 +255,7 @@
   alt: "Discover after a search whose subsearch returned too many values was stopped, with the title that names the problem, the message, the possible causes, what to do, and the buttons to try again and copy the details"
   caption: "A search that stops while it runs explains why in place of the result."
 - file: strikeql-patterns-exact.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -275,12 +275,12 @@
   alt: "Discover with a search for one channel, one provider and one event ID in the search bar, and the matching service records under the Documents tab"
   caption: "A channel, a provider and an event ID pick one kind of event."
 - file: strikeql-patterns-wildcard.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Microsoft-Windows-Kernel-%2A%22&from=now-24h&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Microsoft-Windows-Kernel-%2A%22&from=now-24h&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_for: "role=button[name='Expand document']"}
-    - {fill: ["[aria-label='Search field names']", "metadata.product.name"]}
-    - {click: "[data-field-trigger='metadata.product.name']"}
+    - {fill: ["[aria-label='Search field names']", "metadata.log_provider"]}
+    - {click: "[data-field-trigger='metadata.log_provider']"}
     - {wait_for: "[data-slot=popover-content] >> role=button[name=/^Filter for/]"}
     - {wait_ms: 600}
   callouts:
@@ -295,7 +295,7 @@
   alt: "Discover with a wildcard search for kernel providers, and the top values of the provider field that show each provider the wildcard matched"
   caption: "A wildcard matches every provider whose name fits the pattern."
 - file: strikeql-patterns-exists.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.event_data.ScriptBlockText%3A%2A&from=now-24h&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=script.script_content%3A%2A&from=now-24h&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -303,7 +303,7 @@
     - {wait_ms: 1500}
     - {wait_for: "role=button[name='Expand document']"}
     - {fill: ["[aria-label='Search field names']", "ScriptBlockText"]}
-    - {hover: "[data-field-trigger='winlog.event_data.ScriptBlockText']"}
+    - {hover: "[data-field-trigger='script.script_content']"}
     - {wait_ms: 600}
   callouts:
     - {target: "role=button[name='Filter where field exists'] >> nth=0", side: right}
@@ -318,7 +318,7 @@
   alt: "The field list in Discover with the pointer on a field, showing the buttons that add the field as a column and filter on whether the field exists"
   caption: "Point to a field to filter on whether records have it."
 - file: strikeql-pipelines-stats.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22Application%22%20AND%20metadata.product.name%20%3D%20%22Windows%20Error%20Reporting%22%20AND%20winlog.event_id%20%3D%201001%0A%7C%20stats%20count%20AS%20reports%2C%20latest%28%40timestamp%29%20AS%20last_seen%20by%20winlog.event_data.EventName%0A%7C%20sort%20-reports%0A%7C%20head%2010&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22Application%22%20AND%20metadata.log_provider%20%3D%20%22Windows%20Error%20Reporting%22%20AND%20metadata.event_code%20%3D%20%221001%22%0A%7C%20stats%20count%20AS%20reports%2C%20latest%28%40timestamp%29%20AS%20last_seen%20by%20unmapped.EventData.EventName%0A%7C%20sort%20-reports%0A%7C%20head%2010&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -340,7 +340,7 @@
   alt: "A stats pipeline in Discover with the Statistics view, the line that says how many rows the pipeline returned, and a table with one row for each kind of error report"
   caption: "stats turns records into one row per group."
 - file: strikeql-pipelines-timechart.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.level%20IN%20%281%2C%202%29%0A%7C%20timechart%20span%3D1h%20count%20by%20winlog.channel&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=severity_id%20IN%20%284%2C%205%29%0A%7C%20timechart%20span%3D1h%20count%20by%20metadata.log_source&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -363,7 +363,7 @@
   alt: "A timechart pipeline in Discover drawn as a line chart with one series for each Windows log that received error events"
   caption: "timechart counts per time bucket, with one series for each value of its by field."
 - file: strikeql-pipelines-lookup.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%0A%7C%20stats%20count%20AS%20events%20by%20winlog.event_id%2C%20event_name%2C%20event_outcome%0A%7C%20sort%20-events&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%0A%7C%20stats%20count%20AS%20events%20by%20metadata.event_code%2C%20activity_name%0A%7C%20sort%20-events&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -373,18 +373,18 @@
     - {click: "role=button[name='Statistics']"}
     - {wait_for: "table tbody tr"}
   callouts:
-    - {target: "table thead th:has-text('winlog.event_id')", side: left}
-    - {target: "table thead th:has-text('event_name')", side: top}
+    - {target: "table thead th:has-text('metadata.event_code')", side: left}
+    - {target: "table thead th:has-text('activity_name')", side: top}
   replace:
     - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
     - ["ChatGPT", "MediaHostSvc"]
     - ["Claude", "DataSyncSvc"]
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "A pipeline result in Discover where an event_name column, added by the automatic lookup of the Windows pack, names each System event ID"
-  caption: "The Windows pack names each event with an automatic lookup."
+  alt: "A pipeline result in Discover where an activity_name column, written by the Windows pack when each event arrived, says what each System event did"
+  caption: "The Windows pack names what each event did when the event arrives."
 - file: strikeql-pipelines-top.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Microsoft-Windows-%2A%22%0A%7C%20top%208%20metadata.product.name&from=now-24h&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Microsoft-Windows-%2A%22%0A%7C%20top%208%20metadata.log_provider&from=now-24h&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -406,7 +406,7 @@
   alt: "A top pipeline in Discover drawn as a bar chart of the Windows components that write the most System events"
   caption: "A ranking is drawn as bars, one for each value."
 - file: strikeql-hunt-threshold.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22Application%22%20AND%20metadata.product.name%20%3D%20%22Application%20Error%22%20AND%20winlog.event_id%20%3D%201000%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28application.faulting_module%29%20AS%20modules%20by%20device.hostname%2C%20application.name%0A%7C%20where%20crashes%20%3E%3D%203%0A%7C%20sort%20-crashes&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22Application%22%20AND%20metadata.log_provider%20%3D%20%22Application%20Error%22%20AND%20metadata.event_code%20%3D%20%221000%22%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28unmapped.EventData.ModuleName%29%20AS%20modules%20by%20device.hostname%2C%20unmapped.EventData.AppName%0A%7C%20where%20crashes%20%3E%3D%203%0A%7C%20sort%20-crashes&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -428,7 +428,7 @@
   alt: "A threshold pipeline in Discover with the Statistics view and the rows of the applications that crashed three times or more, with their faulting modules"
   caption: "A pipeline that ends in where keeps only the groups over the limit."
 - file: strikeql-hunt-sequence.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20IN%20%28%22Windows%20PowerShell%22%2C%20%22Microsoft-Windows-PowerShell%2FOperational%22%29%20AND%20winlog.event_id%20IN%20%28400%2C%20600%2C%204104%2C%20403%29%0A%7C%20sequence%20BY%20device.hostname%20%5Bwinlog.event_id%20%3D%20%22400%22%5D%20THEN%20%5Bwinlog.event_id%20%3D%20%22600%22%5D%20THEN%20%5Bwinlog.event_id%20%3D%20%224104%22%5D%20UNTIL%20%5Bwinlog.event_id%20%3D%20%22403%22%5D%20WITHIN%2010m&from=now-2h&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20IN%20%28%22Windows%20PowerShell%22%2C%20%22Microsoft-Windows-PowerShell%2FOperational%22%29%20AND%20metadata.event_code%20IN%20%28%22400%22%2C%20%22600%22%2C%20%224104%22%2C%20%22403%22%29%0A%7C%20sequence%20BY%20device.hostname%20%5Bmetadata.event_code%20%3D%20%22400%22%5D%20THEN%20%5Bmetadata.event_code%20%3D%20%22600%22%5D%20THEN%20%5Bmetadata.event_code%20%3D%20%224104%22%5D%20UNTIL%20%5Bmetadata.event_code%20%3D%20%22403%22%5D%20WITHIN%2010m&from=now-2h&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -449,7 +449,7 @@
   alt: "A sequence pipeline in Discover with one row for each completed chain of PowerShell events, with its host, start time, duration and number of stages"
   caption: "sequence returns one row for each chain that completed in order."
 - file: strikeql-hunt-actions.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20metadata.product.name%20%3D%20%22Service%20Control%20Manager%22%20AND%20winlog.event_id%20%3D%207040&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -472,7 +472,7 @@
   alt: "The Search actions menu open in Discover after a search, with Add to hunt, Save as new saved search and Create Detection Rule among its items"
   caption: "Search actions keeps a search or starts a rule from it."
 - file: strikeql-rule-query.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22Application%22%20AND%20metadata.product.name%20%3D%20%22Application%20Error%22%20AND%20winlog.event_id%20%3D%201000%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28application.faulting_module%29%20AS%20modules%20by%20device.hostname%2C%20application.name%0A%7C%20where%20crashes%20%3E%3D%203&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22Application%22%20AND%20metadata.log_provider%20%3D%20%22Application%20Error%22%20AND%20metadata.event_code%20%3D%20%221000%22%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28unmapped.EventData.ModuleName%29%20AS%20modules%20by%20device.hostname%2C%20unmapped.EventData.AppName%0A%7C%20where%20crashes%20%3E%3D%203&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -514,7 +514,7 @@
     - {click: "#viz-editor-source"}
     - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('Windows'))"}
     - {wait_ms: 1500}
-    - {fill: ["[data-testid=visualization-editor] >> .monaco-editor textarea", "winlog.channel = \"Application\" AND metadata.product.name = \"Application Error\" AND winlog.event_id = 1000"]}
+    - {fill: ["[data-testid=visualization-editor] >> .monaco-editor textarea", "metadata.log_source = \"Application\" AND metadata.log_provider = \"Application Error\" AND metadata.event_code = "1000""]}
     - {wait_ms: 3000}
   callouts:
     - {target: "#viz-editor-source", side: right}
@@ -548,7 +548,7 @@
     - {wait_ms: 1500}
     - {click: "[data-testid=visualization-editor] >> [data-slot=view-switch] >> role=button[name='StrikeQL']"}
     - {wait_for: "#viz-editor-pipeline-label"}
-    - {fill: ["[data-testid=visualization-editor] >> .monaco-editor textarea", "winlog.level IN (1, 2)\n| timechart span=1h count by winlog.channel"]}
+    - {fill: ["[data-testid=visualization-editor] >> .monaco-editor textarea", "severity_id IN (4, 5)\n| timechart span=1h count by metadata.log_source"]}
     - {wait_ms: 3500}
     - {scroll: "#viz-editor-pipeline-label"}
   callouts:
@@ -582,9 +582,9 @@
     - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('Windows'))"}
     - {wait_ms: 1200}
     - {click: "role=dialog[name='Add control'] >> role=combobox >> nth=1"}
-    - {fill: ["[data-slot=popover-content] >> [aria-label='Search field names']", "metadata.product.name"]}
-    - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('metadata.product.name'))"}
-    - {fill: ["role=dialog[name='Add control'] >> .monaco-editor textarea", "winlog.channel IN (\"System\", \"Application\") AND winlog.level IN (1, 2)"]}
+    - {fill: ["[data-slot=popover-content] >> [aria-label='Search field names']", "metadata.log_provider"]}
+    - {click: "[data-slot=popover-content] >> [role=option]:has(:text-is('metadata.log_provider'))"}
+    - {fill: ["role=dialog[name='Add control'] >> .monaco-editor textarea", "metadata.log_source IN (\"System\", \"Application\") AND severity_id IN (4, 5)"]}
     - {wait_ms: 2500}
   callouts:
     - {target: "role=dialog[name='Add control'] >> #add-control-data-view", side: left}
@@ -600,7 +600,7 @@
   alt: "The Add control sheet with the Windows Data View, Values from a query chosen as the control type, and a StrikeQL filter in the values query editor"
   caption: "A control can offer only the values that a query finds."
 - file: strikeql-performance-explain.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20winlog.level%20IN%20%282%2C%203%29&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20severity_id%20IN%20%283%2C%204%29&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -626,7 +626,7 @@
   alt: "The Explain query sheet for a search of System errors and warnings, with the stored segments and records the search reads, its workload, how the search narrows step by step and the query as it runs"
   caption: "Explain query shows what a search will read, without running it."
 - file: strikeql-performance-pipeline.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=winlog.channel%20%3D%20%22System%22%20AND%20winlog.level%20IN%20%281%2C%202%29%0A%7C%20stats%20count%20AS%20errors&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20severity_id%20IN%20%284%2C%205%29%0A%7C%20stats%20count%20AS%20errors&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}

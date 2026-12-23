@@ -2,7 +2,7 @@
 description: "Run the same eval on every column whose name matches a pattern with the StrikeQL foreach command."
 tags: [StrikeQL, Commands, foreach]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # foreach
@@ -33,8 +33,8 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | the share of each level per channel, in percent" %}
 ```strikeql
-winlog.channel IN ("System", "Application")
-| chart count over winlog.channel by winlog.level
+metadata.log_source IN ("System", "Application")
+| chart count over metadata.log_source by severity_id
 | fillnull value=0
 | addtotals total
 | foreach 2, 3, 4 [ eval <<FIELD>> = round(100 * <<FIELD>> / total, 1) ]
@@ -43,8 +43,8 @@ winlog.channel IN ("System", "Application")
 
 {% code title="Metrics Data View | round every average" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| stats avg(host.cpu_percent) AS avg_cpu, avg(host.memory_percent) AS avg_memory by instance
+event.action = "node.load"
+| stats avg(host.cpu_percent) AS avg_cpu, avg(host.memory_percent) AS avg_memory by service.instance
 | foreach avg_* [ eval <<FIELD>> = round(<<FIELD>>, 1) ]
 ```
 {% endcode %}

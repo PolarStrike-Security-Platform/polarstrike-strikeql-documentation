@@ -2,7 +2,7 @@
 description: "Understand StrikeQL types, values, missing values, exact numbers and time units."
 tags: [StrikeQL, Types, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Data types
@@ -36,9 +36,9 @@ Function descriptions also use `any` for an argument that accepts every type, an
 
 {% code title="Windows Data View | see the types of three fields" %}
 ```strikeql
-winlog.channel = "System"
+metadata.log_source = "System"
 | head 1
-| eval t_event = typeof(winlog.event_id), t_time = typeof(@timestamp), t_record = typeof(winlog.record_id)
+| eval t_event = typeof(metadata.event_code), t_time = typeof(@timestamp), t_record = typeof(metadata.original_event_uid)
 | fields t_event, t_time, t_record
 ```
 {% endcode %}

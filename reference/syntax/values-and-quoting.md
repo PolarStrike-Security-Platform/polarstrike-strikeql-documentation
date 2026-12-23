@@ -2,7 +2,7 @@
 description: "Quote values and field names correctly, write backslashes in Windows paths, use wildcards, and know which parts of StrikeQL ignore letter case."
 tags: [StrikeQL, Syntax, Quoting, Wildcards]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Values and quoting
@@ -11,13 +11,13 @@ StrikeQL has two kinds of quotes, and they mean different things. Double quotes 
 
 | Form | Meaning | Example |
 | --- | --- | --- |
-| `"text"` | A value | `winlog.channel = "System"` |
+| `"text"` | A value | `metadata.log_source = "System"` |
 | `'name'` | A field name | `'event.original':*` |
-| A word without quotes | A value or a field name, depending on where it stands | `winlog.event_id:7040` |
+| A word without quotes | A value or a field name, depending on where it stands | `metadata.event_code:7040` |
 
 ## Values without quotes
 
-In the filter (the part before the first `|`), a word without quotes can contain letters, digits and `_ . - @ * ? % / \ +`. IP addresses, CIDR blocks, file paths, wildcard patterns and host names with hyphens are therefore one word: `winlog.event_id:4104`, `metadata.product.name:Microsoft-Windows-*`.
+In the filter (the part before the first `|`), a word without quotes can contain letters, digits and `_ . - @ * ? % / \ +`. IP addresses, CIDR blocks, file paths, wildcard patterns and host names with hyphens are therefore one word: `metadata.event_code:4104`, `metadata.log_provider:Microsoft-Windows-*`.
 
 Put a value in double quotes when it contains a space, `:`, `(`, `)`, `,`, `"` or a keyword such as `AND`.
 
@@ -38,8 +38,8 @@ In the filter, write each backslash of a Windows path as `\\`. A single `\` befo
 
 {% code title="Windows Data View | applications that a firewall rule names, under Program Files" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-  AND winlog.event_data.ApplicationPath = "C:\\Program Files\\*"
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
+  AND unmapped.EventData.ApplicationPath = "C:\\Program Files\\*"
 ```
 {% endcode %}
 
@@ -49,9 +49,9 @@ In an expression, a regular expression needs its own backslash for every literal
 
 {% code title="Windows Data View | the same paths matched with a regular expression in where" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-| where match(winlog.event_data.ApplicationPath, "(?i)^C:\\\\Program Files\\\\")
-| stats count by winlog.event_data.ApplicationPath
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
+| where match(unmapped.EventData.ApplicationPath, "(?i)^C:\\\\Program Files\\\\")
+| stats count by unmapped.EventData.ApplicationPath
 ```
 {% endcode %}
 
@@ -85,22 +85,22 @@ In any quoted StrikeQL value, `*` and `?` are always wildcards, and they cannot 
 
 {% code title="Windows Data View | System events from every provider whose name starts with Microsoft-Windows-Kernel" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-Kernel-*"
-| stats count by metadata.product.name
+metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-Kernel-*"
+| stats count by metadata.log_provider
 ```
 {% endcode %}
 
 {% code title="Windows Data View | wildcard items in a list" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
-  AND winlog.event_data.ScriptBlockText IN ("*Get-*", "*Set-*")
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
+  AND script.script_content IN ("*Get-*", "*Set-*")
 ```
 {% endcode %}
 
 {% code title="Windows Data View | a literal question mark, matched with CONTAINS" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Bits-Client/Operational" AND winlog.event_id = 59
-  AND winlog.event_data.url CONTAINS "?"
+metadata.log_source = "Microsoft-Windows-Bits-Client/Operational" AND metadata.event_code = "59"
+  AND unmapped.EventData.url CONTAINS "?"
 ```
 {% endcode %}
 
@@ -109,7 +109,7 @@ winlog.channel = "Microsoft-Windows-Bits-Client/Operational" AND winlog.event_id
 | Element | Letter case matters |
 | --- | --- |
 | Keywords (`AND`, `BY`, `AS`, `TO`), command names, function names and options such as `span=` | No |
-| Field names | Yes: `winlog.event_data.ScriptBlockText` and `winlog.event_data.scriptblocktext` are different fields |
+| Field names | Yes: `unmapped.EventData.AppName` and `unmapped.EventData.appname` are different fields |
 | `:`, `=`, `!=`, `IN`, `LIKE`, `STARTSWITH`, `ENDSWITH`, `CONTAINS` and free text in the filter | No |
 | `=~`, `!~`, `match()`, `replace()` and `rex` | Yes, unless the pattern uses the `i` flag or starts with `(?i)` |
 | `=`, `==` and `!=` in `eval` and `where` | Yes. See [Expressions](expressions.md#comparison) |

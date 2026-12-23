@@ -2,7 +2,7 @@
 description: "Add the total of the number columns of each row with the StrikeQL addtotals command."
 tags: [StrikeQL, Commands, addtotals]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # addtotals
@@ -33,8 +33,8 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | events per hour across the three main channels" %}
 ```strikeql
-winlog.channel IN ("System", "Application", "Windows PowerShell")
-| timechart span=1h count by winlog.channel
+metadata.log_source IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by metadata.log_source
 | fillnull value=0
 | addtotals all_channels
 ```
@@ -42,8 +42,8 @@ winlog.channel IN ("System", "Application", "Windows PowerShell")
 
 {% code title="Metrics Data View | buffered and dropped Telemetry together, per Node" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| stats max(pipeline.telemetry_buffered) AS buffered, max(pipeline.telemetry_dropped) AS dropped by instance
+event.action = "node.load"
+| stats max(pipeline.telemetry_buffered) AS buffered, sum(pipeline.telemetry_dropped) AS dropped by service.instance
 | addtotals not_delivered
 ```
 {% endcode %}

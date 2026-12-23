@@ -2,7 +2,7 @@
 description: "Define your own exact aggregate for stats from sums, counts, minimums and maximums with the StrikeQL defagg command."
 tags: [StrikeQL, Commands, defagg]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # defagg
@@ -28,19 +28,19 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | the exact share of error events per channel" %}
 ```strikeql
-winlog.channel IN ("System", "Application")
-| eval is_error = if(winlog.level = "2", 1, 0), one = 1
+metadata.log_source IN ("System", "Application")
+| eval is_error = if(severity_id = 4, 1, 0), one = 1
 | defagg share(part, all) = sum(part) / sum(all)
-| stats share(is_error, one) AS error_share, count AS events by winlog.channel
+| stats share(is_error, one) AS error_share, count AS events by metadata.log_source
 | sort -error_share
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | the spread of CPU readings per Node" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.load"
 | defagg spread(v) = max(v) - min(v)
-| stats spread(host.cpu_percent) AS cpu_spread, count AS readings by instance
+| stats spread(host.cpu_percent) AS cpu_spread, count AS readings by service.instance
 | sort -cpu_spread
 ```
 {% endcode %}

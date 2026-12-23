@@ -2,7 +2,7 @@
 description: "Read the rows of a lookup table with the StrikeQL inputlookup command."
 tags: [StrikeQL, Commands, inputlookup]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # inputlookup
@@ -31,28 +31,19 @@ updatedAt: "2026-12-05"
 
 ## Examples
 
-{% code title="Any Data View | read the Windows logon type table" %}
+{% code title="Any Data View | read the LAPS password attribute table" %}
 ```strikeql
 *
-| inputlookup windows_logon_types
+| inputlookup windows_laps_password_properties
 ```
 {% endcode %}
 
-{% code title="Any Data View | the weak Kerberos encryption types" %}
+{% code title="Any Data View | the rule exceptions operators added to the Windows pack" %}
 ```strikeql
 *
-| inputlookup windows_kerberos_encryption_types
-| where kerberos_encryption_strength = "weak"
-| fields encryption_type, kerberos_encryption
-```
-{% endcode %}
-
-{% code title="Any Data View | how many Windows events each category names" %}
-```strikeql
-*
-| inputlookup windows_event_codes
-| stats count AS events by event_log, event_category
-| sort event_log, -events
+| inputlookup windows_security_ingest_rule_exceptions
+| where lower(excluded) = "true"
+| fields tuning_key
 ```
 {% endcode %}
 

@@ -2,7 +2,7 @@
 description: "Pull new columns out of text while a query runs, with the StrikeQL rex command and named groups in a regular expression."
 tags: [StrikeQL, Commands, rex, Extraction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # rex
@@ -38,8 +38,8 @@ Write the pattern in double or single quotes. A pattern between slashes, `/.../`
 
 {% code title="Windows Data View | why WMI operations failed, from the raw event" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-WMI-Activity/Operational" AND winlog.event_id = 5858
-| rex field=event.original "<ResultCode>(?<result_code>[^<]+)</ResultCode>"
+metadata.log_source = "Microsoft-Windows-WMI-Activity/Operational" AND metadata.event_code = "5858"
+| rex field=raw_data "<ResultCode>(?<result_code>[^<]+)</ResultCode>"
 | stats count AS failures by result_code
 | sort -failures
 ```
@@ -47,17 +47,17 @@ winlog.channel = "Microsoft-Windows-WMI-Activity/Operational" AND winlog.event_i
 
 {% code title="Windows Data View | PowerShell hosts and engine versions" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
-| rex field=winlog.event_data.param3 "HostName=(?<host_name>\S+)"
-| rex field=winlog.event_data.param3 "EngineVersion=(?<engine_version>\S+)"
+metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
+| rex field=unmapped.EventData.details "HostName=(?<host_name>\S+)"
+| rex field=unmapped.EventData.details "EngineVersion=(?<engine_version>\S+)"
 | stats count AS engines by host_name, engine_version
 ```
 {% endcode %}
 
 {% code title="Windows Data View | application names from the program path of firewall events" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND winlog.event_id = 2097
-| rex field=winlog.event_data.ApplicationPath "(?i)\\\\(?<program>[^\\\\]+\.exe)$"
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND metadata.event_code = "2097"
+| rex field=unmapped.EventData.ApplicationPath "(?i)\\\\(?<program>[^\\\\]+\.exe)$"
 | stats count AS rules by program
 | sort -rules
 ```

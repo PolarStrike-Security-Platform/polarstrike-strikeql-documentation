@@ -2,7 +2,7 @@
 description: "Calculate with numbers in StrikeQL with abs, ceil, floor, round, sqrt, pow, log, ln, exp, mod, floordiv and pi."
 tags: [StrikeQL, Functions, Math]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Math functions
@@ -22,7 +22,7 @@ Math functions take numbers. They do not read text as a number: text such as `"4
 | `log(value: number, base?: number)` | number | The logarithm, base 10 when you leave out `base` | `log(host.disk_bytes, 2)` |
 | `ln(value: number)` | number | The natural logarithm | `ln(host.disk_bytes)` |
 | `exp(value: number)` | number | e to the power `value` | `exp(1)` |
-| `mod(value: number, divisor: number)` | number | The remainder. Whole numbers stay exact. A divisor of 0 gives null. | `mod(tonumber(winlog.record_id), 2)` |
+| `mod(value: number, divisor: number)` | number | The remainder. Whole numbers stay exact. A divisor of 0 gives null. | `mod(tonumber(metadata.original_event_uid), 2)` |
 | `floordiv(value: number, divisor: number)` | number | Divides and rounds down, the same as `value // divisor`. A divisor of 0 gives null. | `floordiv(host.disk_bytes, 1073741824)` |
 | `pi()` | number | The number pi | `pi()` |
 
@@ -30,15 +30,15 @@ Math functions take numbers. They do not read text as a number: text such as `"4
 
 {% code title="Metrics Data View | disk use of each Node in gigabytes and percent" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics" AND host.disk_total_bytes > 0
+event.action = "node.load" AND host.disk_total_bytes > 0
 | eval used_gb = round(host.disk_bytes / pow(1024, 3), 1), used_percent = round(100 * host.disk_bytes / host.disk_total_bytes, 1)
-| stats latest(used_gb) AS used_gb, latest(used_percent) AS used_percent by instance
+| stats latest(used_gb) AS used_gb, latest(used_percent) AS used_percent by service.instance
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | CPU readings in steps of 10 percent" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
+event.action = "node.load"
 | eval cpu_step = floor(host.cpu_percent / 10) * 10
 | stats count by cpu_step
 | sort cpu_step

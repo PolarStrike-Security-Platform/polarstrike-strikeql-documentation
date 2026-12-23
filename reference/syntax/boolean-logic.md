@@ -2,7 +2,7 @@
 description: "Combine StrikeQL clauses with AND, OR and NOT, group them with parentheses, and handle records that lack a field."
 tags: [StrikeQL, Syntax, Boolean]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Boolean logic
@@ -24,8 +24,8 @@ The symbol forms work only in the filter, before the first `|`. In `eval` and `w
 
 {% code title="Windows Data View | without parentheses, OR applies last" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040 OR winlog.event_id = 4104
-| stats count by winlog.channel, winlog.event_id
+metadata.log_source = "System" AND metadata.event_code = "7040" OR metadata.event_code = "4104"
+| stats count by metadata.log_source, metadata.event_code
 ```
 {% endcode %}
 
@@ -33,28 +33,28 @@ This query means `(System AND 7040) OR 4104`, so it also returns event 4104 from
 
 {% code title="Windows Data View | grouped alternatives" %}
 ```strikeql
-winlog.channel = "System" AND (winlog.event_id = 7036 OR winlog.event_id = 7040)
-| stats count by winlog.event_id
+metadata.log_source = "System" AND (metadata.event_code = "7036" OR metadata.event_code = "7040")
+| stats count by metadata.event_code
 ```
 {% endcode %}
 
 {% code title="Windows Data View | application errors, without crash reports" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level IN (1, 2) AND NOT metadata.product.name IN ("Application Error", "Windows Error Reporting")
-| stats count by metadata.product.name
+metadata.log_source = "Application" AND severity_id IN (4, 5) AND NOT metadata.log_provider IN ("Application Error", "Windows Error Reporting")
+| stats count by metadata.log_provider
 ```
 {% endcode %}
 
 ## Missing fields
 
-A positive clause needs the field to exist. A negated clause also matches records that do not have the field. `application.name` exists only on application crash records, so on the **Windows** Data View:
+A positive clause needs the field to exist. A negated clause also matches records that do not have the field. `unmapped.EventData.AppName` exists only on application crash records, so on the **Windows** Data View:
 
-| Clause | Crash of `notepad.exe` | Crash of `msedge.exe` | A record without `application.name` |
+| Clause | Crash of `notepad.exe` | Crash of `msedge.exe` | A record without `unmapped.EventData.AppName` |
 | --- | --- | --- | --- |
-| `application.name = "msedge.exe"` | No | Yes | No |
-| `application.name != "msedge.exe"` | Yes | No | Yes |
-| `NOT application.name = "msedge.exe"` | Yes | No | Yes |
-| `_exists_:application.name AND application.name != "msedge.exe"` | Yes | No | No |
+| `unmapped.EventData.AppName = "msedge.exe"` | No | Yes | No |
+| `unmapped.EventData.AppName != "msedge.exe"` | Yes | No | Yes |
+| `NOT unmapped.EventData.AppName = "msedge.exe"` | Yes | No | Yes |
+| `_exists_:unmapped.EventData.AppName AND unmapped.EventData.AppName != "msedge.exe"` | Yes | No | No |
 
 {% hint style="warning" %}
 `NOT field:value` and `field != value` return every record that lacks the field. On a Data View that mixes channels, add `_exists_:field` or a channel condition so that the negation applies only to the records you mean.

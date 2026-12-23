@@ -2,7 +2,7 @@
 description: "Give columns new names with the StrikeQL rename command."
 tags: [StrikeQL, Commands, rename]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # rename
@@ -31,17 +31,17 @@ When `<source>` is not a column of the result, `<target>` is added as a new, emp
 
 {% code title="Windows Data View | friendlier column names for a report" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id = 7040
-| stats count AS changes by winlog.event_data.param1, winlog.event_data.param3
-| rename winlog.event_data.param1 AS service, winlog.event_data.param3 AS new_start_type
+metadata.log_source = "System" AND metadata.event_code = "7040"
+| stats count AS changes by win_service.name, win_service.service_start_type
+| rename win_service.name AS service, win_service.service_start_type AS new_start_type
 ```
 {% endcode %}
 
 {% code title="Metrics Data View | short names for a table panel" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| stats latest(host.cpu_percent) AS cpu, latest(host.memory_percent) AS memory by instance
-| rename instance AS node
+event.action = "node.load"
+| stats latest(host.cpu_percent) AS cpu, latest(host.memory_percent) AS memory by service.instance
+| rename service.instance AS node
 ```
 {% endcode %}
 

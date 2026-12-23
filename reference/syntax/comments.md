@@ -2,7 +2,7 @@
 description: "Add notes to StrikeQL queries with triple-backtick comments, and know how comments behave."
 tags: [StrikeQL, Syntax, Comments]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Comments
@@ -12,8 +12,8 @@ A comment starts with three backticks and ends at the next three backticks. It c
 {% code title="Windows Data View | a query with comments" %}
 ````strikeql
 ``` Application crashes in the time range, one row per program ```
-winlog.channel = "Application" AND winlog.event_id = 1000
-| stats count AS crashes by application.name ``` count per program ```
+metadata.log_source = "Application" AND metadata.event_code = "1000"
+| stats count AS crashes by unmapped.EventData.AppName ``` count per program ```
 | sort -crashes
 ````
 {% endcode %}

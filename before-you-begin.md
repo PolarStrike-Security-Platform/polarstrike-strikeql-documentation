@@ -2,7 +2,7 @@
 description: "Check that you have an Index with data, a Data View and the permissions you need before you write StrikeQL."
 tags: [StrikeQL, Prerequisites]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Before you begin
@@ -15,8 +15,8 @@ StrikeQL reads the records that Indexers keep. You write a query in a Console, t
 | --- | --- | --- |
 | Access to Atlas | **Discover**, dashboards, saved searches and Detection Rules are where you write most StrikeQL | [Discover](/docs/atlas/analytics/discover.md) |
 | A connected Indexer | Indexers keep the Indexes and run every query. Without one, a query has nothing to read. | [Indexers](/docs/atlas/data-management/indexers.md) |
-| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `internal`, `metrics` and `audit` for platform Telemetry. | [Indexes](/docs/atlas/data-management/indexes.md) |
-| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Internal Telemetry**, **Metrics**, **Audit** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
+| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `internal`, `metrics`, `audit`, `access` and `alerts` for what the platform writes about itself. | [Indexes](/docs/atlas/data-management/indexes.md) |
+| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Platform Logs**, **Metrics**, **Audit**, **Access**, **Alerts** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
 | The `discover:read` permission | It lets you search in **Discover**, export results and read **Query History** | [Permissions](/docs/atlas/reference/permissions.md) |
 
 ## Who can do what
@@ -31,7 +31,7 @@ StrikeQL reads the records that Indexers keep. You write a query in a Console, t
 | Try a Detection Rule query before you save it | `detection_rules:test` |
 
 {% hint style="info" %}
-Field names come from the pack that parsed the data. The examples in this space use the fields of the Windows pack, such as `winlog.channel` and `winlog.event_id`, and the fields of the PolarStrike components in the Atlas Data Views, such as `host.cpu_percent`. **Available fields** in **Discover** lists the fields your data has.
+Field names come from the pack that parsed the data. The examples in this space use the fields of the Windows pack, such as `metadata.log_source` and `metadata.event_code`, and the fields of the PolarStrike components in the Atlas Data Views, such as `host.cpu_percent`. **Available fields** in **Discover** lists the fields your data has.
 {% endhint %}
 
 ## Check your access
@@ -43,7 +43,7 @@ Field names come from the pack that parsed the data. The examples in this space 
 {% code title="Windows Data View | check that you can search" %}
 ```strikeql
 *
-| stats count by winlog.channel
+| stats count by metadata.log_source
 ```
 {% endcode %}
 

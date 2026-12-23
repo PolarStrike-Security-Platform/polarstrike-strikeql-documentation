@@ -2,7 +2,7 @@
 description: "Pull typed columns out of text while a query runs, with the StrikeQL grok command and its named patterns."
 tags: [StrikeQL, Commands, grok, Extraction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # grok
@@ -56,16 +56,16 @@ An unknown name, or a type other than `int`, `float` or `string`, is refused.
 
 {% code title="Windows Data View | the range of record numbers in each Windows log" %}
 ```strikeql
-winlog.channel IN ("System", "Application")
-| grok field=event.original "<EventRecordID>%{INT:record_number:int}</EventRecordID>"
-| stats min(record_number) AS first_record, max(record_number) AS last_record, count AS records by winlog.channel
+metadata.log_source IN ("System", "Application")
+| grok field=raw_data "<EventRecordID>%{INT:record_number:int}</EventRecordID>"
+| stats min(record_number) AS first_record, max(record_number) AS last_record, count AS records by metadata.log_source
 ```
 {% endcode %}
 
 {% code title="Windows Data View | the highest PowerShell sequence number on each host" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
-| grok field=winlog.event_data.param3 "SequenceNumber=%{INT:sequence:int}"
+metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
+| grok field=unmapped.EventData.details "SequenceNumber=%{INT:sequence:int}"
 | stats max(sequence) AS highest_sequence, count AS engines by device.hostname
 ```
 {% endcode %}

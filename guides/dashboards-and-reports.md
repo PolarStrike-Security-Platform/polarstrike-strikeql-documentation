@@ -2,7 +2,7 @@
 description: "Write the StrikeQL of dashboard visualizations and controls: a filter for the builder, a full pipeline for a StrikeQL panel, and the query that fills a control."
 tags: [StrikeQL, Dashboards, Reports]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Write queries for dashboards and reports
@@ -29,7 +29,7 @@ To open the visualization editor, edit a dashboard you own and select **Create v
 
 {% code title="Windows Data View | the Application crashes panel of the Applications dashboard" %}
 ```strikeql
-winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
+(metadata.log_provider = "Application Error" AND metadata.event_code = "1000")
 ```
 {% endcode %}
 
@@ -49,15 +49,15 @@ Below the editor, **Test pipeline** runs the pipeline over the dashboard time ra
 
 {% code title="Windows Data View | the Application errors over time panel of the Applications dashboard" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level IN (1, 2)
-| timechart span=1h count by metadata.product.name
+metadata.log_source = "Application" AND severity_id IN (4, 5)
+| timechart span=1h count by metadata.log_provider
 ```
 {% endcode %}
 
 {% code title="Windows Data View | the Crashing applications panel of the Applications dashboard" %}
 ```strikeql
-winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
-| stats count AS crashes, dc(device.hostname) AS hosts, values(application.faulting_module) AS faulting_modules, latest(winlog.time_created) AS last_crash by application.name, application.version
+(metadata.log_provider = "Application Error" AND metadata.event_code = "1000")
+| stats count AS crashes, dc(device.hostname) AS hosts, values(unmapped.EventData.ModuleName) AS faulting_modules, latest(@timestamp) AS last_crash by unmapped.EventData.AppName, unmapped.EventData.AppVersion
 | sort -crashes
 | head 25
 ```
@@ -67,7 +67,7 @@ A panel pipeline:
 
 * Returns at most 1,000 rows. End a wide result with `sort` and `head`.
 * Only reads. A pipeline that writes is refused with **Dashboard panels cannot run pipelines that write data.**
-* Is the only place for lookup columns, such as `event_name` from the Windows pack. The builder never sees them.
+* Is the only place for a `lookup` stage, such as the rule exceptions table of the Windows pack. The builder has no lookup stage.
 
 **Builder** comes back only while the pipeline says no more than the builder can, such as a filter followed by `stats` or `timechart`.
 
@@ -84,11 +84,11 @@ In edit mode, open **Controls** and select **Add StrikeQL control**.
 
 {% code title="Windows Data View | offer only the providers that wrote errors" %}
 ```strikeql
-winlog.channel IN ("System", "Application") AND winlog.level IN (1, 2)
+metadata.log_source IN ("System", "Application") AND severity_id IN (4, 5)
 ```
 {% endcode %}
 
-With **Field** set to `metadata.product.name`, readers pick from the providers that wrote errors, instead of every provider.
+With **Field** set to `metadata.log_provider`, readers pick from the providers that wrote errors, instead of every provider.
 
 ## How dashboard filters reach each panel
 
@@ -113,7 +113,6 @@ A scheduled report runs the panels of one dashboard again, over the report's tim
 | **The builder takes a filter. Switch to StrikeQL to write a pipeline.** | The builder filter has `\|` stages | Remove the stages, or switch to **StrikeQL** |
 | **Dashboard panels cannot run pipelines that write data.** | The pipeline ends with `collect` or `outputlookup` | Remove the write command |
 | **Dashboard filters cannot constrain a pipeline that replaces or appends its input rows.** | A stage such as `append` or `inputlookup` | Remove the stage |
-| A lookup column, such as `event_name`, is empty in a builder visualization | Lookups run only in pipelines | Switch the visualization to **StrikeQL** |
 
 ## Next steps
 

@@ -2,7 +2,7 @@
 description: "Keep the first or last rows of a result with the StrikeQL head and tail commands."
 tags: [StrikeQL, Commands, head, tail, limit]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # head and tail
@@ -32,8 +32,8 @@ Both depend on the order of the rows they receive. Put `sort` before them to get
 
 {% code title="Windows Data View | the ten Application providers with the most errors" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level = 2
-| stats count AS errors by metadata.product.name
+metadata.log_source = "Application" AND severity_id = 4
+| stats count AS errors by metadata.log_provider
 | sort -errors
 | head 10
 ```
@@ -50,7 +50,7 @@ winlog.channel = "Application" AND winlog.level = 2
 
 {% code title="Windows Data View | the five oldest PowerShell engine starts in the time range" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
+metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
 | sort -@timestamp
 | tail 5
 ```

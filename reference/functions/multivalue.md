@@ -2,7 +2,7 @@
 description: "Work with lists of values in StrikeQL with mvcount, mvindex, mvjoin, mvfilter, mvmap, any, all and the other multivalue functions."
 tags: [StrikeQL, Functions, Multivalue]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Multivalue functions
@@ -11,7 +11,7 @@ A multivalue is an ordered list of values: a field that holds a list, or the res
 
 ## Reference
 
-In the examples, `ports` is a list of port numbers as text, such as the result of `split(winlog.event_data.LocalPorts, ",")`.
+In the examples, `ports` is a list of port numbers as text, such as the result of `split(unmapped.EventData.LocalPorts, ",")`.
 
 | Signature | Returns | What it does | Example |
 | --- | --- | --- | --- |
@@ -47,11 +47,11 @@ A comparison on a multivalue is already true when any item matches: `where ports
 
 {% code title="Windows Data View | the event IDs and hosts of each Application provider" %}
 ```strikeql
-winlog.channel = "Application"
-| stats values(winlog.event_id) AS event_ids, values(device.hostname) AS hosts by metadata.product.name
+metadata.log_source = "Application"
+| stats values(metadata.event_code) AS event_ids, values(device.hostname) AS hosts by metadata.log_provider
 | eval id_count = mvcount(event_ids), id_list = mvjoin(event_ids, ", ")
 | sort -id_count
-| fields metadata.product.name, id_count, id_list, hosts
+| fields metadata.log_provider, id_count, id_list, hosts
 | head 10
 ```
 {% endcode %}

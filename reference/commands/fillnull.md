@@ -2,7 +2,7 @@
 description: "Fill in missing and empty values with the StrikeQL fillnull command."
 tags: [StrikeQL, Commands, fillnull]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # fillnull
@@ -28,17 +28,17 @@ updatedAt: "2026-12-05"
 
 {% code title="Windows Data View | zero for hours with no events on a channel" %}
 ```strikeql
-winlog.channel IN ("System", "Application", "Windows PowerShell")
-| timechart span=1h count by winlog.channel
+metadata.log_source IN ("System", "Application", "Windows PowerShell")
+| timechart span=1h count by metadata.log_source
 | fillnull value=0
 ```
 {% endcode %}
 
 {% code title="Windows Data View | a label for Application events without a program name" %}
 ```strikeql
-winlog.channel = "Application"
-| fillnull value="(no program)" application.name
-| stats count by application.name
+metadata.log_source = "Application"
+| fillnull value="(no program)" unmapped.EventData.AppName
+| stats count by unmapped.EventData.AppName
 | sort -count
 ```
 {% endcode %}

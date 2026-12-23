@@ -2,7 +2,7 @@
 description: "Add group totals and averages to every row with the StrikeQL eventstats command, without removing rows."
 tags: [StrikeQL, Commands, eventstats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # eventstats
@@ -34,7 +34,7 @@ The same rows, each with one more column for each aggregate. A column that alrea
 {% code title="Windows Data View | the share of each channel in all events" %}
 ```strikeql
 *
-| stats count AS events by winlog.channel
+| stats count AS events by metadata.log_source
 | eventstats sum(events) AS all_events
 | eval share_percent = round(100 * events / all_events, 1)
 | sort -events
@@ -43,10 +43,10 @@ The same rows, each with one more column for each aggregate. A column that alrea
 
 {% code title="Metrics Data View | CPU readings well above the Node's own average" %}
 ```strikeql
-data_stream = "polarstrike.node.metrics"
-| eventstats avg(host.cpu_percent) AS node_avg by instance
+event.action = "node.load"
+| eventstats avg(host.cpu_percent) AS node_avg by service.instance
 | where host.cpu_percent > node_avg * 2
-| fields @timestamp, instance, host.cpu_percent, node_avg
+| fields @timestamp, service.instance, host.cpu_percent, node_avg
 ```
 {% endcode %}
 

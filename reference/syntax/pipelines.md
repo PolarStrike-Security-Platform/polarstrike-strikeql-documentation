@@ -2,7 +2,7 @@
 description: "Chain StrikeQL commands with the pipe, write subsearches, and follow the rules for where source, definition and write commands may stand."
 tags: [StrikeQL, Syntax, Pipeline]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Pipelines
@@ -19,8 +19,8 @@ A pipeline is a filter followed by commands, each after a `|`. Each command rece
 
 {% code title="Windows Data View | Application log providers with ten or more errors" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level IN (1, 2)
-| stats count AS errors, dc(winlog.event_id) AS event_ids by metadata.product.name
+metadata.log_source = "Application" AND severity_id IN (4, 5)
+| stats count AS errors, dc(metadata.event_code) AS event_ids by metadata.log_provider
 | where errors >= 10
 | sort -errors
 | head 25
@@ -80,10 +80,10 @@ A subsearch is a complete query in square brackets, with its own filter and pipe
 
 {% code title="Windows Data View | hosts with application crashes, next to their System errors" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.event_id = 1000
+metadata.log_source = "Application" AND metadata.event_code = "1000"
 | stats count AS crashes by device.hostname
 | join device.hostname [
-    winlog.channel = "System" AND winlog.level IN (1, 2)
+    metadata.log_source = "System" AND severity_id IN (4, 5)
     | stats count AS system_errors by device.hostname
   ]
 | sort -crashes

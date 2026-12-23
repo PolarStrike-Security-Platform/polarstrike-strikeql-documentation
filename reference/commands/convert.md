@@ -2,7 +2,7 @@
 description: "Change the type of columns to number, text, true or false, or time with the StrikeQL convert command."
 tags: [StrikeQL, Commands, convert]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # convert
@@ -32,19 +32,19 @@ Each conversion takes one field. Without `AS`, the result replaces the field. An
 
 {% code title="Windows Data View | event IDs as numbers, for a range" %}
 ```strikeql
-winlog.channel = "System"
-| convert number(winlog.event_id) AS event_number
+metadata.log_source = "System"
+| convert number(metadata.event_code) AS event_number
 | where event_number >= 7000 AND event_number < 8000
 | stats count by event_number
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the time Windows wrote each event, as a time" %}
+{% code title="Windows Data View | how far the system time was moved, from two times as text" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
-| convert timestamp(winlog.time_created) AS created
-| eval delay_seconds = tonumber(@timestamp - created)
-| fields @timestamp, created, delay_seconds
+metadata.log_source = "Security" AND metadata.event_code = "4616"
+| convert timestamp(unmapped.EventData.PreviousTime) AS before, timestamp(unmapped.EventData.NewTime) AS after
+| eval moved_seconds = tonumber(after - before)
+| fields @timestamp, device.hostname, before, after, moved_seconds
 | head 20
 ```
 {% endcode %}

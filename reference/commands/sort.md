@@ -2,7 +2,7 @@
 description: "Put rows in order by one or more columns, and choose where empty values go, with the StrikeQL sort command."
 tags: [StrikeQL, Commands, sort]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # sort
@@ -39,7 +39,7 @@ A word such as `DESC` before any field, or used twice for one key, is refused.
 {% code title="Windows Data View | the busiest channels first" %}
 ```strikeql
 *
-| stats count AS events by winlog.channel
+| stats count AS events by metadata.log_source
 | sort -events
 | head 10
 ```
@@ -47,8 +47,8 @@ A word such as `DESC` before any field, or used twice for one key, is refused.
 
 {% code title="Windows Data View | several keys, with empty values last" %}
 ```strikeql
-winlog.channel = "Application"
-| stats count AS events by device.hostname, application.name
+metadata.log_source = "Application"
+| stats count AS events by device.hostname, unmapped.EventData.AppName
 | sort device.hostname ASC, events DESC NULLS_LAST
 ```
 {% endcode %}

@@ -2,7 +2,7 @@
 description: "Hunt with StrikeQL in Discover, turn a search into a Detection Rule query, and write thresholds, ordered chains and exclusions that keep alerts useful."
 tags: [StrikeQL, Detection Rules, Hunting]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-12"
+updatedAt: "2026-12-18"
 ---
 
 # Write Detection Rule and hunting queries
@@ -23,8 +23,8 @@ A hunting query is a search you run by hand in **Discover**. A Detection Rule ru
 
 {% code title="Windows Data View | applications that crashed three times or more on one host" %}
 ```strikeql
-winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
-| stats count AS crashes, values(application.faulting_module) AS modules by device.hostname, application.name
+metadata.log_source = "Application" AND metadata.log_provider = "Application Error" AND metadata.event_code = "1000"
+| stats count AS crashes, values(unmapped.EventData.ModuleName) AS modules by device.hostname, unmapped.EventData.AppName
 | where crashes >= 3
 | sort -crashes
 ```
@@ -38,8 +38,8 @@ The Windows pack rule **Service crash loop** has the same shape:
 
 {% code title="Windows Data View | the Service crash loop detection rule" %}
 ```strikeql
-_index = "windows" AND winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id IN (7031, 7034)
-| stats count AS crashes by device.hostname, winlog.event_data.param1
+_index = "windows" AND metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code IN ("7031", "7034")
+| stats count AS crashes by device.hostname, win_service.name
 | where crashes >= 3
 ```
 {% endcode %}
@@ -52,8 +52,8 @@ Keep rule pipelines aggregated. A rule run fails, and raises no alert, when its 
 
 {% code title="Windows Data View | a PowerShell engine start, a provider start and a script block on one host" %}
 ```strikeql
-winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND winlog.event_id IN (400, 600, 4104, 403)
-| sequence BY device.hostname [winlog.event_id = "400"] THEN [winlog.event_id = "600"] THEN [winlog.event_id = "4104"] UNTIL [winlog.event_id = "403"] WITHIN 10m
+metadata.log_source IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND metadata.event_code IN ("400", "600", "4104", "403")
+| sequence BY device.hostname [metadata.event_code = "400"] THEN [metadata.event_code = "600"] THEN [metadata.event_code = "4104"] UNTIL [metadata.event_code = "403"] WITHIN 10m
 ```
 {% endcode %}
 
@@ -64,14 +64,14 @@ winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operation
 
 {% code title="Windows Data View | bursts of ten or more service changes on one host" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager"
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager"
 | transaction BY device.hostname maxpause=1m
 | where eventcount >= 10
 | sort -eventcount
 ```
 {% endcode %}
 
-In a stage condition, as after any `|`, text comparisons are exact: compare `winlog.event_id` with a quoted value, as in `winlog.event_id = "400"`. See [sequence](../reference/commands/sequence.md) and [transaction](../reference/commands/transaction.md).
+In a stage condition, as after any `|`, text comparisons are exact: compare `metadata.event_code` with a quoted value, as in `metadata.event_code = "400"`. See [sequence](../reference/commands/sequence.md) and [transaction](../reference/commands/transaction.md).
 
 ## Turn a search into a rule
 
@@ -107,14 +107,14 @@ Exclusions keep alerts readable. Add them to the query with `NOT`, as the Window
 
 {% code title="Windows Data View | BITS transfers from addresses outside known update sites" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-Bits-Client/Operational" AND winlog.event_id = 59
-  AND NOT winlog.event_data.url IN ("*.microsoft.com*", "*.windowsupdate.com*", "*.windows.com*")
+metadata.log_source = "Microsoft-Windows-Bits-Client/Operational" AND metadata.event_code = "59"
+  AND NOT unmapped.EventData.url IN ("*.microsoft.com*", "*.windowsupdate.com*", "*.windows.com*")
 ```
 {% endcode %}
 
-* Exclude by exact value: `NOT metadata.product.name = "EventLog"`.
-* Exclude a list: `NOT winlog.event_data.param1 IN ("Windows Update", "Background Intelligent Transfer Service")`.
-* Exclude a pattern: `NOT winlog.event_data.url IN ("*.example.com*")`. Remember that `*` and `?` in a quoted value are always wildcards.
+* Exclude by exact value: `NOT metadata.log_provider = "EventLog"`.
+* Exclude a list: `NOT win_service.name IN ("Windows Update", "Background Intelligent Transfer Service")`.
+* Exclude a pattern: `NOT unmapped.EventData.url IN ("*.example.com*")`. Remember that `*` and `?` in a quoted value are always wildcards.
 * Raise the threshold, or add a field to `by`, when a pipeline rule raises too many alerts.
 
 A rule can also hold exceptions that you add from its alerts, without changing the query. See [Tune Detection Rules](/docs/atlas/security/detection-rule-tuning.md).

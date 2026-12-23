@@ -2,7 +2,7 @@
 description: "Name the Indexes and Data Views a StrikeQL query reads with from, or its other name search."
 tags: [StrikeQL, Commands, from, search]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # from and search
@@ -37,8 +37,8 @@ Separate the selectors with spaces or commas. Each selector can appear once. The
 
 {% code title="Everything Data View | service events from the windows Index only" %}
 ```strikeql
-from index=windows winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
-| stats count by winlog.event_id
+from index=windows metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
+| stats count by metadata.event_code
 ```
 {% endcode %}
 
@@ -52,7 +52,7 @@ search index=metrics, index=audit earliest=now-24h *
 
 {% code title="Everything Data View | a from in a subsearch" %}
 ```strikeql
-from index=metrics data_stream = "polarstrike.node.metrics"
+from index=metrics event.action = "node.load"
 | stats count AS node_samples
 | appendcols [
     from index=audit *

@@ -2,7 +2,7 @@
 description: "See how the Indexers would run a query, without running it, with the StrikeQL explain command."
 tags: [StrikeQL, Commands, explain, Performance]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # explain
@@ -31,8 +31,8 @@ In **Discover**, **Search actions** also has **Explain query**, which shows the 
 
 {% code title="Windows Data View | see the plan of a summary before running it" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
-| stats count AS changes by winlog.event_data.param1
+metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
+| stats count AS changes by win_service.name
 | where changes >= 10
 | explain
 ```

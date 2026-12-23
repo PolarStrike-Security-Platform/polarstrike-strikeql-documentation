@@ -2,7 +2,7 @@
 description: "Group related events into sessions with the StrikeQL transaction command."
 tags: [StrikeQL, Commands, transaction]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # transaction
@@ -46,8 +46,8 @@ Every row needs a valid time.
 
 {% code title="Windows Data View | PowerShell engine sessions per host, from start to stop" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
-| transaction BY device.hostname maxspan=8h startswith=[winlog.event_id = "400"] endswith=[winlog.event_id = "403"]
+metadata.log_source = "Windows PowerShell" AND metadata.event_code IN ("400", "403")
+| transaction BY device.hostname maxspan=8h startswith=[metadata.event_code = "400"] endswith=[metadata.event_code = "403"]
 | eval session_length = tostring(duration, "duration")
 | sort -duration
 | fields _time, device.hostname, eventcount, session_length
@@ -56,7 +56,7 @@ winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
 
 {% code title="Windows Data View | bursts of service changes with less than a minute between them" %}
 ```strikeql
-winlog.channel = "System" AND winlog.event_id IN (7036, 7040)
+metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
 | transaction BY device.hostname maxpause=1m
 | where eventcount >= 10
 | sort -eventcount

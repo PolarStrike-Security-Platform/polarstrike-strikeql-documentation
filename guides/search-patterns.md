@@ -2,7 +2,7 @@
 description: "Write the filter of a StrikeQL query: exact values, parts of values, wildcards, regular expressions, fields that exist, exclusions and time bounds."
 tags: [StrikeQL, Search, Filters]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-18"
 ---
 
 # Filter records with search patterns
@@ -27,7 +27,7 @@ The filter is the part of a query before the first `|`. It decides which records
 
 {% code title="Windows Data View | services whose start type changed" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Service Control Manager" AND winlog.event_id = 7040
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
 ```
 {% endcode %}
 
@@ -37,7 +37,7 @@ Windows event IDs repeat across logs and programs. Event `1000` is an applicatio
 
 {% code title="Windows Data View | application crashes only" %}
 ```strikeql
-winlog.channel = "Application" AND metadata.product.name = "Application Error" AND winlog.event_id = 1000
+metadata.log_source = "Application" AND metadata.log_provider = "Application Error" AND metadata.event_code = "1000"
 ```
 {% endcode %}
 
@@ -45,7 +45,7 @@ winlog.channel = "Application" AND metadata.product.name = "Application Error" A
 
 {% code title="Windows Data View | PowerShell engines that started or stopped" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
+metadata.log_source = "Windows PowerShell" AND metadata.event_code IN ("400", "403")
 ```
 {% endcode %}
 
@@ -55,23 +55,23 @@ winlog.channel = "Windows PowerShell" AND winlog.event_id IN (400, 403)
 
 {% code title="Windows Data View | Application errors, without crashes and error reports" %}
 ```strikeql
-winlog.channel = "Application" AND winlog.level IN (1, 2)
-  AND NOT metadata.product.name IN ("Application Error", "Windows Error Reporting")
+metadata.log_source = "Application" AND severity_id IN (4, 5)
+  AND NOT metadata.log_provider IN ("Application Error", "Windows Error Reporting")
 ```
 {% endcode %}
 
-`winlog.level` holds the Windows level of the event: `1` is critical, `2` error, `3` warning and `4` information.
+`severity_id` holds the OCSF severity that the Windows pack reads from the level of the event: `5` is critical, `4` error, `3` warning and `1` information.
 
 ## Match part of a value
 
 <figure><picture><source srcset="../.gitbook/assets/strikeql-patterns-wildcard-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-patterns-wildcard.webp" alt="Discover with a wildcard search for kernel providers, and the top values of the provider field that show each provider the wildcard matched"></picture><figcaption><p>A wildcard matches every provider whose name fits the pattern.</p></figcaption></figure>
 
 1. **Search query**: `*` in the quoted value matches any run of characters, so `"Microsoft-Windows-Kernel-*"` matches every kernel provider.
-2. The top values of `metadata.product.name` show which providers the pattern matched. Select a field under **Available fields** to see them.
+2. The top values of `metadata.log_provider` show which providers the pattern matched. Select a field under **Available fields** to see them.
 
 {% code title="Windows Data View | events from every kernel provider" %}
 ```strikeql
-winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-Kernel-*"
+metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-Kernel-*"
 ```
 {% endcode %}
 
@@ -81,7 +81,7 @@ winlog.channel = "System" AND metadata.product.name = "Microsoft-Windows-Kernel-
 
 {% code title="Windows Data View | every PowerShell log" %}
 ```strikeql
-winlog.channel IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/*")
+metadata.log_source IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/*")
 ```
 {% endcode %}
 
@@ -95,16 +95,16 @@ A backslash starts an escape sequence in a quoted value, so write a Windows path
 
 `field:"text"` matches when the value contains the text. `STARTSWITH`, `ENDSWITH` and `CONTAINS` say the same thing in words. All of them ignore letter case.
 
-{% code title="Windows Data View | PowerShell engines started by a script host" %}
+{% code title="Windows Data View | PowerShell engines whose details name powershell.exe" %}
 ```strikeql
-winlog.channel = "Windows PowerShell" AND winlog.event_id = 400
-  AND winlog.event_data.HostApplication:"powershell.exe"
+metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
+  AND unmapped.EventData.details:"powershell.exe"
 ```
 {% endcode %}
 
 {% code title="Windows Data View | System events from providers outside Windows" %}
 ```strikeql
-winlog.channel = "System" AND NOT metadata.product.name STARTSWITH "Microsoft-Windows-"
+metadata.log_source = "System" AND NOT metadata.log_provider STARTSWITH "Microsoft-Windows-"
 ```
 {% endcode %}
 
@@ -114,8 +114,8 @@ winlog.channel = "System" AND NOT metadata.product.name STARTSWITH "Microsoft-Wi
 
 {% code title="Windows Data View | script blocks that read processes or services" %}
 ```strikeql
-winlog.channel = "Microsoft-Windows-PowerShell/Operational" AND winlog.event_id = 4104
-  AND winlog.event_data.ScriptBlockText =~ /get-(process|service)/i
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
+  AND script.script_content =~ /get-(process|service)/i
 ```
 {% endcode %}
 
@@ -133,7 +133,7 @@ Point to a field under **Available fields**:
 
 {% code title="Windows Data View | records that carry PowerShell script text" %}
 ```strikeql
-winlog.event_data.ScriptBlockText:*
+script.script_content:*
 ```
 {% endcode %}
 
@@ -143,15 +143,15 @@ A field that a record does not have is missing, not empty. `NOT field:*` finds t
 
 | Pattern | Meaning | Example |
 | --- | --- | --- |
-| `field = value` | The whole value equals; text ignores letter case | `winlog.channel = "System"` |
-| `field:value` | Text contains the value; numbers match exactly | `winlog.event_data.HostApplication:"powershell.exe"` |
-| `field IN (a, b)` | Any of the listed values | `winlog.event_id IN (400, 403)` |
-| `field STARTSWITH "x"` | Text starts with the value; also `ENDSWITH` and `CONTAINS` | `metadata.product.name STARTSWITH "Microsoft-Windows-"` |
-| `field =~ /pattern/i` | A regular expression; `i` ignores letter case | `winlog.event_data.ScriptBlockText =~ /get-process/i` |
+| `field = value` | The whole value equals; text ignores letter case | `metadata.log_source = "System"` |
+| `field:value` | Text contains the value; numbers match exactly | `unmapped.EventData.details:"powershell.exe"` |
+| `field IN (a, b)` | Any of the listed values | `metadata.event_code IN ("400", "403")` |
+| `field STARTSWITH "x"` | Text starts with the value; also `ENDSWITH` and `CONTAINS` | `metadata.log_provider STARTSWITH "Microsoft-Windows-"` |
+| `field =~ /pattern/i` | A regular expression; `i` ignores letter case | `script.script_content =~ /get-process/i` |
 | `field >= n`, `field:[a TO b]` | A number or time range | `severity_id >= 4` |
-| `field:*` | The field exists | `winlog.event_data.ScriptBlockText:*` |
-| `field:10.0.0.0/8` | An address in a CIDR block | `winlog.event_data.RemoteAddresses:10.0.0.0/8` |
-| `NOT`, `AND`, `OR`, `( )` | Combine terms | `NOT metadata.product.name = "EventLog"` |
+| `field:*` | The field exists | `script.script_content:*` |
+| `field:10.0.0.0/8` | An address in a CIDR block | `unmapped.EventData.RemoteAddresses:10.0.0.0/8` |
+| `NOT`, `AND`, `OR`, `( )` | Combine terms | `NOT metadata.log_provider = "EventLog"` |
 | A bare word | Free text across the message and every field | `SecurityCenter` |
 
 A bare word searches `_message`, `_severity` and every field of the event. It reads more than any other term, so use it to explore, then replace it with a field term once you know which field holds the value. See [Keep queries fast](performance.md).
@@ -166,7 +166,7 @@ The time range in **Discover** sets the window. `earliest=` and `latest=` at the
 
 {% code title="Windows Data View | System errors in the last 4 hours" %}
 ```strikeql
-earliest=now-4h winlog.channel = "System" AND winlog.level IN (1, 2)
+earliest=now-4h metadata.log_source = "System" AND severity_id IN (4, 5)
 ```
 {% endcode %}
 
@@ -179,7 +179,7 @@ Write relative times from `now`, such as `now-4h`, or `now/d` for the start of t
 | **No events match this search** | No record matches every term in the time range | Remove terms one at a time, or pick a longer time range |
 | A wildcard value matches too much | `*` and `?` in a quoted value are always wildcards | Use a regular expression with `\*` or `\?` for a literal character |
 | invalid escape in string | A single `\` before a letter, as in a Windows path | Double the backslash: `"\\"` |
-| An event ID matches events from other programs | Event IDs repeat across logs and providers | Add `winlog.channel` and `metadata.product.name` terms |
+| An event ID matches events from other programs | Event IDs repeat across logs and providers | Add `metadata.log_source` and `metadata.log_provider` terms |
 
 ## Next steps
 
