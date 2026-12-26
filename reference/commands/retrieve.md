@@ -47,13 +47,13 @@ The knowledge base search builds queries of this shape, and also adds its own sc
 
 {% code title="Knowledge base Index | a knowledge base search (vector shortened)" %}
 ```strikeql
-retrieve field='embedding' vector=[0.0123, -0.0456, 0.0789] k=8 filter="NOT 'kb_generation':*"
+retrieve field=embedding vector=[0.0123, -0.0456, 0.0789] k=8 filter="NOT kb_generation:*"
 ```
 {% endcode %}
 
 {% code title="Knowledge base Index | vector and keyword ranking together, then keep strong matches (vector shortened)" %}
 ```strikeql
-retrieve field='embedding' vector=[0.0123, -0.0456, 0.0789] k=20 content:kerberoasting
+retrieve field=embedding vector=[0.0123, -0.0456, 0.0789] k=20 content:kerberoasting
 | where score > 0.01
 | fields doc_id, content, score, vector_rank, keyword_rank
 ```
