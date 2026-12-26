@@ -124,5 +124,5 @@ See [Create a Detection Rule](/docs/atlas/security/detection-rules.md#match-thre
 
 * [Write Detection Rule and hunting queries](detections-and-hunting.md)
 * [Build tables and charts with pipelines](pipelines-in-practice.md)
-* [StrikeQL across products](../products.md)
+* [StrikeQL across technologies](../products.md)
 * [Create a Detection Rule](/docs/atlas/security/detection-rules.md)

@@ -7,7 +7,7 @@ updatedAt: "2026-12-18"
 
 # from and search
 
-`from` names the Indexes a query reads, at the start of the first stage. `search` is another name for it and works the same way. `from` can only narrow what the Data View or the product already allows. It never widens it.
+`from` names the Indexes a query reads, at the start of the first stage. `search` is another name for it and works the same way. `from` can only narrow what the Data View or the page already allows. It never widens it.
 
 ## Syntax
 

@@ -2,7 +2,7 @@
 description: "Set the time window of a StrikeQL query with the time picker, earliest= and latest=, and relative times, and filter on time fields."
 tags: [StrikeQL, Syntax, Time]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2026-12-24"
 ---
 
 # Time ranges
@@ -11,14 +11,14 @@ Every query runs over a time window. The window applies to the main time field o
 
 | Index | Main time field |
 | --- | --- |
-| Atlas Indexes: `internal`, `metrics`, `audit`, `access`, `alerts`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
+| Atlas Indexes: `internal`, `metrics`, `audit`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
 | Any other Index | `_ingest_at`: when the Indexer accepted the record |
 
 ## Where the window comes from
 
 | Source | Example | Notes |
 | --- | --- | --- |
-| The time picker of the product | **Last 24 hours** in **Discover** | Sent with the query. You do not write it in the query text. |
+| The time picker of the Console | **Last 24 hours** in **Discover** | Sent with the query. You do not write it in the query text. |
 | `earliest=` and `latest=` at the start of the filter | `earliest=now-30m latest=now` | Written before the filter, after an optional `from` |
 
 When both are set, the query reads only the time they share: the later of the two starts and the earlier of the two ends. A window whose start comes after its end is refused.

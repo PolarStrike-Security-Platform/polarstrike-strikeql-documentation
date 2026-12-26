@@ -2,7 +2,7 @@
 description: "Understand how a StrikeQL query is checked, planned and run across Indexers, and what a result says about its own completeness."
 tags: [StrikeQL, Concepts, Indexers]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-24"
 ---
 
 # How StrikeQL works
@@ -55,7 +55,7 @@ Each result says how much of the data it is based on. **Discover** shows this ab
 
 * **N of M data shards answered.**, with the number that failed.
 * **Complete input coverage** or **Partial input coverage** for a pipeline. A partial result is still exact for the data shards that answered, but a missing group does not prove a count of zero.
-* **Frozen data is excluded.** when records in frozen storage were not read.
+* **Some data was not searched: it is damaged or not stored yet.** when records in the time range could not be read.
 * **The pipeline returned no output rows. This does not by itself mean that no input records matched.** when a pipeline returns nothing, for example because a `where` dropped every group.
 
 Automatic work never acts on part of the data. A Detection Rule run or a baseline that does not get every data shard fails, instead of acting on a partial result.

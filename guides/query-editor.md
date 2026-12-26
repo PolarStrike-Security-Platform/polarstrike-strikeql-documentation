@@ -65,7 +65,7 @@ When the query has more than one problem, **All diagnostics** under the message 
 | --- | --- | --- |
 | **Waiting for a valid compiler verdict** when you point to **Search** | The query is still being checked, or it has a mistake | Wait a moment, or fix the part the message marks |
 | **Field autocomplete is unavailable.** | The Console could not load the fields of the Data View | Select the warning icon in the bar to try again. You can still type field names yourself. |
-| **StrikeQL suggestions are unavailable because the language catalog did not load.** | The Console could not load the language rules | Press **Ctrl+Space** to try again, or reload the page |
+| **Some StrikeQL suggestions may be missing because the language catalog did not load.** | The Console could not load the language rules | Press **Ctrl+Space** to try again, or reload the page |
 | **Validation unavailable.** | The Control Plane could not check the query | Select **Retry StrikeQL validation** in the bar. A query that has not been checked cannot run. |
 
 ## Next steps

@@ -2,7 +2,7 @@
 description: "Reuse saved StrikeQL fragments with backtick macros, including the macros that Security Platform Essentials, Atlas Essentials and the Windows pack install."
 tags: [StrikeQL, Syntax, Macros]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2026-12-24"
 ---
 
 # Macros
@@ -45,8 +45,8 @@ Most macros are filters, so you can combine them with other clauses:
 
 {% code title="Metrics Data View | a macro combined with a clause" %}
 ```strikeql
-`platform_indexer_load` AND _exists_:storage.free_bytes
-| stats latest(storage.free_bytes) AS free_bytes by service.instance
+`platform_indexer_load` AND _exists_:storage.used_percent
+| stats latest(storage.used_percent) AS used_percent, latest(storage.left_bytes) AS left_bytes by service.instance
 ```
 {% endcode %}
 

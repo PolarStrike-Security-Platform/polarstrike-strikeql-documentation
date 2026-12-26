@@ -7,7 +7,7 @@ updatedAt: "2026-12-18"
 
 # StrikeQL
 
-StrikeQL is the query language of PolarStrike. You write a filter that picks records, then add `|` stages that count, reshape and enrich them. You write it in Atlas **Discover**, in dashboard panels, in Detection Rules and in saved searches, and other products send it to the same Indexers.
+StrikeQL is the query language of PolarStrike. You write a filter that picks records, then add `|` stages that count, reshape and enrich them. You write it in Atlas **Discover**, in dashboard panels, in Detection Rules and in saved searches, and other technologies send it to the same Indexers.
 
 The editor marks mistakes as you type. When you run the query, the Control Plane works out its Data View and time range, the Indexers skip the data that cannot match, and each `|` stage works on the rows the one before it returns.
 

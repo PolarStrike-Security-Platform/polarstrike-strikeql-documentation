@@ -100,7 +100,7 @@ A query runs with the current version of StrikeQL. A stage `set version=N` pins 
 | --- | --- |
 | Query as written | 4,096 bytes of UTF-8 text |
 | Query after macros are expanded | 65,536 bytes |
-| Tokens in the whole query | 256 |
+| Tokens in the whole query | 4,096 |
 | Commands after macros and `defpipe` are expanded | 256 |
 
 ## If something goes wrong

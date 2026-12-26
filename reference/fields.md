@@ -2,7 +2,7 @@
 description: "Tell record fields from document fields, write field paths correctly, and know which fields Atlas and the Windows pack produce."
 tags: [StrikeQL, Fields, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2026-12-24"
 ---
 
 # Fields
@@ -18,7 +18,7 @@ Every field name in a query means one of two things. A **record field** is somet
 
 ## Record fields of Atlas Indexes
 
-Every Atlas Index (`internal`, `metrics`, `audit`, `access`, `alerts`, every pack Index such as `windows`, and the Forecast Indexes) has these record fields:
+Every Atlas Index (`internal`, `metrics`, `audit`, every pack Index such as `windows`, and the Forecast Indexes) has these record fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Every Atlas Index (`internal`, `metrics`, `audit`, `access`, `alerts`, every pac
 | `_source_id` | Text | Which sender wrote the record |
 | `_node_id` | Text | The Node that sent the record, when a Node sent it |
 | `_node_role` | Text | That Node's role, such as `collector` or `gateway` |
-| `_realm_id` | Text | The realm that owns the record |
+| `_realm_id` | Text | The tenant that owns the record |
 | `_record_id` | Text | The unique identity of the stored record |
 | `_document_key`, `_document_revision`, `_document_operation_id`, `_document_created_at`, `_document_modified_at`, `_document_version_sha256` | Text, number and time | The key, revision and history of a record that is stored in versions |
 
@@ -100,8 +100,8 @@ The Data Views of Security Platform Essentials hold what the platform writes abo
 
 | Records | Index | Useful fields |
 | --- | --- | --- |
-| `event.action = "node.load"`, `"indexer.load"` or `"control_plane.load"`, every minute | `metrics` | `service.instance`, `host.cpu_percent`, `host.memory_percent`, `host.disk_bytes`, `host.disk_total_bytes`; a Node also `pipeline.telemetry_buffered`; an Indexer also `storage.free_bytes`, `storage.indexes`, `ingest.records`, `query.longest_ms`, `query.slow` |
-| `event.action = "node.state"`, `"indexer.state"` or `"control_plane.state"`, on a change and every hour | `metrics` | Names, versions, settings and limits, such as `collector.inputs[*].kind` and `storage.free_limit_bytes` |
+| `event.action = "node.load"`, `"indexer.load"` or `"control_plane.load"`, every minute | `metrics` | `service.instance`, `host.cpu_percent`, `host.memory_percent`, `host.disk_bytes`, `host.disk_total_bytes`; a Node also `pipeline.telemetry_buffered`; an Indexer also `storage.used_percent`, `storage.left_bytes`, `storage.indexes`, `ingest.records`, `query.longest_ms`, `query.slow` |
+| `event.action = "node.state"`, `"indexer.state"` or `"control_plane.state"`, on a change and every hour | `metrics` | Names, versions, settings and limits, such as `collector.inputs[*].kind` and `storage.disk` |
 | `event.kind = "log"` | `internal` | `event.code`, `event.outcome`, `_severity`, `_message`, `event_meaning`, `event_what_to_do` |
 | `event.kind = "audit"` | `audit` | `event.code`, `event.action`, `event.outcome`, `actor.name`, `target.id` |
 

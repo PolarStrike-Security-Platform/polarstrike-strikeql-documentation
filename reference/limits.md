@@ -2,7 +2,7 @@
 description: "Know every StrikeQL size, depth, row, column and time limit, and what happens when a query reaches one."
 tags: [StrikeQL, Limits, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2026-12-24"
 ---
 
 # Limits
@@ -15,7 +15,7 @@ Every StrikeQL query runs inside fixed limits. A query that goes over one is ref
 | --- | --- |
 | Query as written | 4,096 bytes of UTF-8 text |
 | Query after macros are expanded | 65,536 bytes |
-| Tokens in the whole query, all stages | 256 |
+| Tokens in the whole query, all stages | 4,096 |
 | Commands after macros and `defpipe` are expanded | 256 |
 | Nesting of parentheses and `NOT` in a filter | 64 levels |
 | Nesting of an expression | 32 levels |
@@ -70,7 +70,7 @@ A busy Indexer never refuses a search for want of a slot or memory. The search w
 | **Max interactive** | 16 | Short searches that run at the same time on one Indexer. Others wait. |
 | **Max analytical** | 4 | Long searches that run at the same time on one Indexer. Others wait. |
 | **Memory budget (bytes, 0 = size from the Indexer's host)** | 0: a quarter of the host's memory, at most half of what was free when the Indexer started, and at least 256 MiB | Searches wait for memory, and large work moves to disk |
-| **Tenant query cap (0=off)** | 0: no cap | A realm at its cap waits for one of its own searches to finish, while other realms go ahead |
+| **Tenant query cap (0=off)** | 0: no cap | A tenant at its cap waits for one of its own searches to finish, while other tenants go ahead |
 | **Subsearch max rows** | 10,000 | A size hint the Indexer uses to plan subsearches. It does not cut short or refuse a subsearch. |
 | **Allow collect to write query results** | Off | While off, `collect` is refused |
 

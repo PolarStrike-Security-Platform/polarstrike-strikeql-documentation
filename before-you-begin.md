@@ -2,7 +2,7 @@
 description: "Check that you have an Index with data, a Data View and the permissions you need before you write StrikeQL."
 tags: [StrikeQL, Prerequisites]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2026-12-24"
 ---
 
 # Before you begin
@@ -15,8 +15,8 @@ StrikeQL reads the records that Indexers keep. You write a query in a Console, t
 | --- | --- | --- |
 | Access to Atlas | **Discover**, dashboards, saved searches and Detection Rules are where you write most StrikeQL | [Discover](/docs/atlas/analytics/discover.md) |
 | A connected Indexer | Indexers keep the Indexes and run every query. Without one, a query has nothing to read. | [Indexers](/docs/atlas/data-management/indexers.md) |
-| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `internal`, `metrics`, `audit`, `access` and `alerts` for what the platform writes about itself. | [Indexes](/docs/atlas/data-management/indexes.md) |
-| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Platform Logs**, **Metrics**, **Audit**, **Access**, **Alerts** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
+| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `internal`, `metrics` and `audit` for what the platform writes about itself. | [Indexes](/docs/atlas/data-management/indexes.md) |
+| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Platform Logs**, **Metrics**, **Audit** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
 | The `discover:read` permission | It lets you search in **Discover**, export results and read **Query History** | [Permissions](/docs/atlas/reference/permissions.md) |
 
 ## Who can do what
@@ -54,4 +54,4 @@ A table with one row for each channel means you can search the Index. If you see
 * [Quickstart](guides/getting-started.md)
 * [Search](reference/syntax/search.md)
 * [Fields](reference/fields.md)
-* [StrikeQL across products](products.md)
+* [StrikeQL across technologies](products.md)

@@ -32,7 +32,7 @@ A failed search shows a plain title instead of the code. When the Console receiv
 | --- | --- |
 | The query was not accepted | Families 1 to 4 |
 | Query capacity is busy | `SQL5001` |
-| The query ran out of time | `SQL5004` |
+| A background job ran out of time | `SQL5004` |
 | The query went over a limit | Every other family 5 code |
 
 Some refusals reach the Console without their code. When an `IN [ ]` subsearch or an `IN lookup()` has too many values (`SQL5006`), or a subsearch result is incomplete (`SQL5005`), **Discover** shows **Some of what you entered was not accepted** and the sentence "Indexer rejected query syntax, scope or controls". [Errors and limits](../guides/errors-and-limits.md#fix-refusals-while-the-query-runs) says how to fix it.
@@ -66,7 +66,7 @@ Some refusals reach the Console without their code. When an `IN [ ]` subsearch o
 | `SQL1023` | query exceeds the executable UTF-8 byte limit | Shorten the query to 4,096 bytes or less. |
 | `SQL1024` | validation produced more diagnostics than one bounded response can publish | Fix the reported diagnostics, then validate again. |
 | `SQL1026` | StrikeQL macro expansion exceeds the executable byte profile | Reduce macro bodies, nesting or arguments so the expanded query stays within 65,536 bytes. |
-| `SQL1027` | query exceeds the executable token limit | Reduce the query to 256 tokens or fewer, counted after macro expansion: shorten value lists or remove stages. |
+| `SQL1027` | query exceeds the executable token limit | Reduce the query to 4,096 tokens or fewer, counted after macro expansion: shorten value lists or remove stages. |
 | `SQL1028` | pipeline mutation commands cannot be introduced or changed by macro expansion | Write `collect` or `outputlookup` yourself as the last command. |
 
 ## Names
@@ -81,7 +81,7 @@ Some refusals reach the Console without their code. When an `IN [ ]` subsearch o
 | `SQL2007` | unknown lookup table `{name}` | Install the pack that ships the lookup, or upload the lookup first. |
 | `SQL2008` | undefined macro `{name}` or wrong arity | Check the macro name and its number of arguments. |
 | `SQL2009` (warning) | legacy bare metadata field `{name}` | The query used a legacy name such as `message`. Use `_message`. |
-| `SQL2010` | Data View source selection requires Control Plane resolution | A `view=` selector reached an Indexer. Run the query through the product so the Control Plane resolves the Data View. |
+| `SQL2010` | Data View source selection requires Control Plane resolution | A `view=` selector reached an Indexer. Run the query in the Console so the Control Plane resolves the Data View. |
 | `SQL2011` | retrieve candidate filters require structured field predicates | Put relevance terms after the `retrieve` options and structured predicates in `filter=`. |
 | `SQL2012` | language construct is not available in this query | Use a construct this query supports. |
 | `SQL2013` | field is unavailable in the selected data model | A record field that this Index does not have, for example `@timestamp` on an Index that only has `_ingest_at`, or `_time` in the filter. Use `@timestamp`, or the column a command created, after the first `\|`. |
@@ -124,10 +124,10 @@ Some refusals reach the Console without their code. When an `IN [ ]` subsearch o
 
 | Code | Message | Cause and fix |
 | --- | --- | --- |
-| `SQL5001` | concurrency limit reached | Searches no longer receive it: a search that finds every slot in use waits its turn within the query deadline, and ends with `SQL5004` if the deadline passes first. |
+| `SQL5001` | concurrency limit reached | Searches no longer receive it: a search that finds every slot in use waits its turn. |
 | `SQL5002` | memory ceiling exceeded ({limit}) | A fixed pipeline limit was reached: more than 256 columns, a `streamstats` stage over 16,777,216 aggregate evaluations, or more than 250,000 rows or 64 MiB passed between Indexers for one pipeline. Name the fields you need with `table` or `fields`, or aggregate earlier. Query memory in use makes a search wait or spill to disk, not fail. |
-| `SQL5003` | scan ceiling exceeded ({rows}) | Searches no longer receive it: a scan has no row ceiling, and the query deadline bounds it (`SQL5004`). |
-| `SQL5004` | query deadline exceeded ({ms}ms) | The query waited and ran longer than the query timeout, 30 seconds by default. Narrow the time range or the filter, or select **Run as background job** in **Discover**. |
+| `SQL5003` | scan ceiling exceeded ({rows}) | Searches no longer receive it: a scan has no row ceiling. |
+| `SQL5004` | query deadline exceeded ({ms}ms) | A background job ran longer than the job timeout of the Indexer Policy, 10 minutes by default. A search on a page has no time limit. Narrow the time range or the filter, or raise the job timeout. |
 | `SQL5005` | subsearch result cap exceeded ({cap}) | Searches no longer receive it for size: a subsearch is used complete, and its rows count against the query memory. A subsearch whose result is incomplete is still refused. |
 | `SQL5006` | IN/lookup set cap exceeded ({cap}) | The values from an `IN [ ]` subsearch or an `IN lookup()` total more than 64 KiB. Reduce the subsearch to one row for each value, for example with `stats count by <field>`, or use the `lookup` command for a large table. |
 | `SQL5007` | too many pipeline stages ({max}) | More than 256 commands after expansion. Simplify the pipeline. |

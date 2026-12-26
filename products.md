@@ -1,21 +1,21 @@
 ---
-description: "See where each PolarStrike product uses StrikeQL, which Indexes it reads, and what stays the same everywhere."
-tags: [StrikeQL, Products, Atlas, Forecast, Polaris]
+description: "See where each technology of the platform uses StrikeQL, which Indexes it reads, and what stays the same everywhere."
+tags: [StrikeQL, Technologies, Atlas, Forecast, Polaris]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2026-12-24"
 ---
 
-# StrikeQL across products
+# StrikeQL across technologies
 
-Every product that reads Indexer data uses the same StrikeQL rules, so a query means the same thing everywhere. What differs is where you write it, whether the editor takes a whole pipeline or a filter only, and which Indexes and fields the product reads.
+Every technology that reads Indexer data uses the same StrikeQL rules, so a query means the same thing everywhere. What differs is where you write it, whether the editor takes a whole pipeline or a filter only, and which Indexes and fields it reads.
 
-Whichever product sends a query, the Control Plane checks it with the same rules, the Indexers run it on the Indexes that product reads, and the product shows the result as records, a table, a chart, an alert or evidence.
+Whichever technology sends a query, the Control Plane checks it with the same rules, the Indexers run it on the Indexes that technology reads, and the page shows the result as records, a table, a chart, an alert or evidence.
 
 ## Summary
 
-| Product | How it uses StrikeQL | Indexes it reads | What you can write |
+| Technology | How it uses StrikeQL | Indexes it reads | What you can write |
 | --- | --- | --- | --- |
-| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `internal`, `metrics`, `audit`, `access`, `alerts` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
+| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `internal`, `metrics`, `audit` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
 | Forecast | You write collection and graph queries, and Forecast writes Detection Rule queries from indicators | Its own Indexes. Its Detection Rules run on Atlas Indexes. | Filters and pipelines |
 | Polaris | Investigation steps search Atlas data and keep the query they ran | Atlas Indexes | Pipelines |
 | Platform knowledge bases | Knowledge base search runs `retrieve` queries | The knowledge base's own Index | `retrieve` |
@@ -57,7 +57,7 @@ See [Hunt for threat intelligence indicators in Atlas](guides/hunt-forecast-indi
 
 ## Polaris
 
-A Polaris investigation can search Atlas data. Each search step keeps the StrikeQL it ran and its result, so you can run the same query again in Atlas **Discover**. The fields and Indexes are those of the Atlas realm the investigation reads.
+A Polaris investigation can search Atlas data. Each search step keeps the StrikeQL it ran and its result, so you can run the same query again in Atlas **Discover**. The fields and Indexes are those of the Atlas tenant the investigation reads.
 
 ## Platform knowledge bases
 
@@ -65,9 +65,9 @@ Knowledge base search turns the question into a vector and sends a `retrieve` qu
 
 ## What stays the same
 
-* The same language rules and the same language version in every product.
+* The same language rules and the same language version in every technology.
 * The same checks, limits and messages. See [Limits](reference/limits.md).
-* Your role's limits on Indexes, records and fields apply in every product, inside subsearches too.
+* Your role's limits on Indexes, records and fields apply in every technology, inside subsearches too.
 
 ## Next steps
 

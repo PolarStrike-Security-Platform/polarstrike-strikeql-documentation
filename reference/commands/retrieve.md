@@ -63,4 +63,4 @@ retrieve field='embedding' vector=[0.0123, -0.0456, 0.0789] k=20 content:kerbero
 
 * [Vector functions](../functions/vector.md)
 * [from and search](from.md)
-* [StrikeQL across products](../../products.md)
+* [StrikeQL across technologies](../../products.md)

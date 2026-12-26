@@ -97,9 +97,9 @@
 * [Limits](reference/limits.md)
 * [Error codes](reference/error-codes.md)
 
-## Working with other products
+## Working with other technologies
 
-* [StrikeQL across products](products.md)
+* [StrikeQL across technologies](products.md)
 
 ## Troubleshooting
 
