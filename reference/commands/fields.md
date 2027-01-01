@@ -21,6 +21,7 @@ updatedAt: "2027-01-01"
 * A name can hold wildcards: `fields device.*, metadata.event_code`.
 * A name with a space stands in quotes: `fields "Failed sign-ins"`.
 * A column that no row has is empty, and a note says so.
+* In a list of objects, `fields files.name` gives the names, and `fields - files.name` removes them from every object. One item alone, such as `files[0].name`, can be kept and not removed.
 
 Name the fields you need early in a long pipeline. Only those are read then.
 
