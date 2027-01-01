@@ -58,6 +58,8 @@ Most sentences name the corrected query, so you can copy it from there. The tabl
 | `"user name" = ana` | "user name" is a text. | `user?name = ana` in the filter |
 | `` `user name` `` | ` calls a macro. | `user?name` in the filter, `"user name"` where a command takes a name |
 | `_foo = 1` | _foo is not one of the fields that every record has. | `?foo = 1` for a field `_foo` of the sender |
+| `_time.* = 1` | No pattern goes over _time. | Name the field without `*` and `?`. Only behind `_labels.` a pattern can stand |
+| `files[0].tags[1] = a` | Before the first pipe one place such as [0] can stand in a name, and no [*] right before it. | `where files[0].tags[1] = "a"` behind a pipe |
 | `sort dc(user)` | A column with brackets in its name stands in quotes. | `sort "dc(user)"`, or name the column with `AS` |
 | `eval _x = 1` | Names that begin with _ are kept for the fields that every record has. | Choose a name without the `_` |
 

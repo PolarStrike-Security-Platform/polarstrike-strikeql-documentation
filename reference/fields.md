@@ -19,6 +19,7 @@ A record is a set of fields with values. Most fields come from the event itself,
 | `unmapped.EventData.param1` | `param1` in `EventData` in `unmapped` |
 | `collector.inputs[0].kind` | The `kind` of the first item of a list |
 | `collector.inputs[*].kind` | The `kind` of every item. `collector.inputs.kind` is the same |
+| `collector.inputs[0].*` | Every field of the first item |
 | `"Event ID"` | A name with a space, where a command expects a name |
 | `Event?ID` | The same name in the filter. `?` stands for one sign |
 
@@ -78,6 +79,8 @@ Useful labels of records that a Node sent:
 | `_labels.data_stream` | The kind of the records, such as `web.access` |
 | `_labels.input_kind`, `_labels.source_id` | The kind of the source, and which one it is |
 | `_labels.host` | The host that the records come from, when the source names it. `host` alone finds it too, where a record has no field `host` |
+
+Behind `_labels.` a pattern goes over the names of the labels: `_labels.*_id = *`. In the filter a `?` stands for a space or another sign in the name of a label, `_labels.data?center = "berlin"`. In a command the name stands in quotes: `fields "_labels.data-center"`.
 
 {% code title="Everything Data View | records per Index and Node" %}
 ```strikeql
