@@ -18,7 +18,7 @@ updatedAt: "2027-01-01"
 ```
 {% endcode %}
 
-It is the last command and takes nothing.
+It takes nothing and is the last command of the whole query. `explain | head 1` is refused, and so is an `explain` in `[ ]`, because the steps are always those of the whole query.
 
 ## What it gives
 

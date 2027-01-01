@@ -57,9 +57,9 @@ Most sentences name the corrected query, so you can copy it from there. The tabl
 | `content-type = json` | A bare name has no sign -. | `content?type = json` in the filter |
 | `"user name" = ana` | "user name" is a text. | `user?name = ana` in the filter |
 | `` `user name` `` | ` calls a macro. | `user?name` in the filter, `"user name"` where a command takes a name |
-| `_foo = 1` | There is no such field of every record. | `?foo = 1` for a field `_foo` of the sender |
+| `_foo = 1` | _foo is not one of the fields that every record has. | `?foo = 1` for a field `_foo` of the sender |
 | `sort dc(user)` | A column with brackets in its name stands in quotes. | `sort "dc(user)"`, or name the column with `AS` |
-| `eval _x = 1` | Names that begin with _ are kept for the fields of every record. | Choose a name without the `_` |
+| `eval _x = 1` | Names that begin with _ are kept for the fields that every record has. | Choose a name without the `_` |
 
 ## Commands and functions
 
@@ -77,6 +77,8 @@ The commands stand here without the `|` in front of them.
 | `where sum(a) > 1` | sum counts over many rows. It stands behind stats, not in a calculation. | `stats sum(a) AS total`, then `where total > 1` |
 | `stats sum(a * 2)` | In the brackets of sum stands a field. | Calculate first: `eval x = a * 2`, then `stats sum(x)` |
 | `stats lower(user)` | lower works on one row. | Calculate first with `eval` |
+| `explain \| head 1` | explain shows how the whole search would run, so nothing stands behind it. | Put `explain` at the end |
+| `defagg f(v) = max(v) - v` | v has another value in every row, and here stands one for many rows. | Put the field in a function: `max(v) - min(v)` |
 
 ## Conditions behind a pipe
 
@@ -88,7 +90,7 @@ The commands stand here without the `|` in front of them.
 | `where x = null` | Nothing is equal to null. | `where isnull(x)` |
 | `where 1 < a < 5` | Two comparisons are joined with AND. | `where 1 < a AND a < 5` |
 | `where size > 10MB` | 10MB is no number and no length of time. | `where size > 10000000` |
-| `where now() - _time > 300` | This is a length of time, and 300 has no unit. | `where now() - _time > 300s` |
+| `where now() - _time > 300` | now() - _time is a length of time, and 300 has no unit. | `where now() - _time > 300s` |
 | `is_internal_ip(src_ip)` in the filter | Functions stand behind a pipe. | Behind a pipe: `where is_internal_ip(src_ip)` |
 
 ## Time

@@ -124,7 +124,7 @@ A count by name can be kept low by somebody who writes the name in another way e
 
 ## Quoted field names
 
-A name of letters, digits, `_`, `@` and dots needs no quotes. Any other name, such as one with a space or a `-`, stands in quotes wherever a command expects the name of a field:
+A name of letters, digits, `_`, `@` and dots needs no quotes, when none of its parts between the dots begins with a digit. Any other name, such as one with a space or a `-`, stands in quotes wherever a command expects the name of a field:
 
 {% code title="Windows Data View | a field whose name has a space" %}
 ```strikeql
@@ -137,7 +137,8 @@ In the filter and in a calculation a text in quotes is always a value. Two ways 
 
 | Where | Write |
 | --- | --- |
-| In the filter | A `?` in place of the sign: `unmapped.EventData.Product?Name = "*Antivirus"` |
+| In the filter | A `?` in place of the sign: `unmapped.EventData.Product?Name = "*Antivirus"`. For `disk.2nd` write `disk.?nd` |
+| A field named `latest` or `earliest`, in the filter | `?atest` or `?arliest`, because `latest=` is the [time range](time-ranges.md) |
 | In `where` and `eval` | Give it a plain name first, with [rename](../commands/rename.md) |
 
 {% code title="Windows Data View | a plain name first, then a condition" %}

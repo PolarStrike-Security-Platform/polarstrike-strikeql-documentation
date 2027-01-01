@@ -24,7 +24,7 @@ A record is a set of fields with values. Most fields come from the event itself,
 
 * Capitals do not matter: `Device.Hostname` and `device.hostname` are the same field.
 * Letters of every script are allowed.
-* A name with a space, a `-` or a digit at its beginning stands in quotes. See [Quoted field names](syntax/values-and-quoting.md#quoted-field-names).
+* A name with a space or a `-`, or with a digit at the beginning of one of its parts, such as `disk.2nd`, stands in quotes. See [Quoted field names](syntax/values-and-quoting.md#quoted-field-names).
 * A field that a record does not have is no mistake. When no record of the chosen Indexes has it, a note beside the answer says so, with a similar name if there is one.
 
 {% code title="Windows Data View | a name with a space" %}
