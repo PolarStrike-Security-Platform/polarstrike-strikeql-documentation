@@ -1,53 +1,58 @@
 ---
-description: "Add the country of a public IPv4 address to each row with the StrikeQL iplocation command."
+description: "Add the country of an IP address with the StrikeQL iplocation command."
 tags: [StrikeQL, Commands, iplocation]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2027-01-01"
 ---
 
 # iplocation
 
-`iplocation` looks up a public IPv4 address in the Indexer's location database, and adds three country columns to each row.
+`iplocation` adds the country of an address to each row.
 
 ## Syntax
 
 {% code title="Syntax | the iplocation command" %}
-```strikeql
-| iplocation <field> [prefix=<text>]
+```text
+| iplocation <field> [prefix="<text>"]
 ```
 {% endcode %}
 
-## Arguments
+`prefix=` stands in front of the names of the new columns. Use it when a query looks up two addresses.
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `<field>` | Yes | | One field that holds an IPv4 address |
-| `prefix=` | No | None | Text to put before the name of each new column. Can appear once. |
+## What it gives
 
-## Output
-
-| Column | Value |
+| Column | What it holds |
 | --- | --- |
-| `<prefix>country_iso` | The ISO country code |
-| `<prefix>country_a2` | The two-letter country code |
-| `<prefix>country_name` | The country name |
+| `country_iso` | The ISO code of the country |
+| `country_a2` | Its code of two letters |
+| `country_name` | Its name |
 
-A row whose value is not an IPv4 address, or whose address the database does not know, gets no values in these columns. Private addresses, such as `10.0.0.0/8`, are never in the database. The result depends on the location data the Indexer has when the query starts.
+An address that belongs to no country, such as `10.20.30.40`, leaves the row as it is.
 
-## Example
+## Examples
 
-{% code title="Any Data View | the countries of two public addresses and a private one" %}
+{% code title="Any Data View | the countries of three addresses" %}
 ```strikeql
-*
 | makeresults
-| eval address = mvappend("81.2.69.142", "216.160.83.56", "10.20.30.40")
+| eval address = split("81.2.69.142,216.160.83.56,10.20.30.40", ",")
 | mvexpand address
-| iplocation address prefix=geo_
-| fields address, geo_country_a2, geo_country_name
+| iplocation address
+| fields address, country_a2, country_name
+```
+{% endcode %}
+
+{% code title="Windows Data View | sign-ins from outside, by country" %}
+```strikeql
+metadata.event_code = 4624 AND src_endpoint.ip = *
+| where NOT is_internal_ip(src_endpoint.ip)
+| iplocation src_endpoint.ip prefix="from_"
+| stats count, dc(user.name) AS users by from_country_name
+| sort -count
 ```
 {% endcode %}
 
 ## Next steps
 
-* [Network and hash functions](../functions/network-and-hash.md)
 * [lookup](lookup.md)
+* [Network and hash functions](../functions/network-and-hash.md)
+* [mvexpand](mvexpand.md)

@@ -1,51 +1,50 @@
 ---
-description: "Give columns new names with the StrikeQL rename command."
+description: "Give columns another name with the StrikeQL rename command."
 tags: [StrikeQL, Commands, rename]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # rename
 
-`rename` moves the values of a column to a new name. The new column keeps the place of the old one.
+`rename` gives a column another name.
 
 ## Syntax
 
 {% code title="Syntax | the rename command" %}
-```strikeql
-| rename <source> AS <target> [, <source> AS <target> ...]
+```text
+| rename <field> AS <name> [, <field> AS <name> ...]
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<source> AS <target>` | Yes, one or more | Pairs separated by commas. Both names are needed, and so is `AS`. |
-
-## How it works
-
-When `<source>` is not a column of the result, `<target>` is added as a new, empty column at the end.
+* A name with a space stands in quotes, on both sides: `rename "Event ID" AS event_id`.
+* When there is a column with the new name already, the renamed one takes its place.
+* From here on only the new name works.
 
 ## Examples
 
-{% code title="Windows Data View | friendlier column names for a report" %}
+{% code title="Windows Data View | titles for a report" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.event_code = 7040
 | stats count AS changes by win_service.name, win_service.service_start_type
-| rename win_service.name AS service, win_service.service_start_type AS new_start_type
+| sort -changes
+| rename win_service.name AS "Service", win_service.service_start_type AS "New start type", changes AS "Changes"
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | short names for a table panel" %}
+{% code title="Windows Data View | a plain name for a field with a space, to calculate with it" %}
 ```strikeql
-event.action = "node.load"
-| stats latest(host.cpu_percent) AS cpu, latest(host.memory_percent) AS memory by service.instance
-| rename service.instance AS node
+metadata.log_source = "Microsoft-Windows-Windows Defender/Operational"
+| rename "unmapped.EventData.Product Name" AS product
+| eval product = lower(product)
+| stats count by product
 ```
 {% endcode %}
+
+Give titles with spaces in the last command. In `where` and `eval` a text in quotes is a value and no column.
 
 ## Next steps
 
-* [fields and table](fields.md)
+* [fields](fields.md)
 * [eval](eval.md)
+* [Quoted field names](../syntax/values-and-quoting.md#quoted-field-names)

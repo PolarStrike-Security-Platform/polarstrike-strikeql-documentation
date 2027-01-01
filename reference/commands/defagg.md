@@ -1,32 +1,30 @@
 ---
-description: "Define your own exact aggregate for stats from sums, counts, minimums and maximums with the StrikeQL defagg command."
+description: "Define a function of your own for stats with the StrikeQL defagg command."
 tags: [StrikeQL, Commands, defagg]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # defagg
 
-`defagg` defines your own aggregate as a calculation on `sum`, `count`, `min` and `max` of its parameters. Each Indexer works out those parts exactly, and the calculation runs after the parts are combined. The result is exact however many Indexers hold the data. Use the definition in a later `stats` stage.
+`defagg` defines a function for `stats` from the functions that are there, such as a share or a spread. It holds for the query in which it stands.
 
 ## Syntax
 
 {% code title="Syntax | the defagg command" %}
-```strikeql
-| defagg <name>(<parameter>[, <parameter> ...]) = <calculation on sum(), count(), min() and max() of the parameters>
+```text
+| defagg <name>(<parameter> [, <parameter> ...]) = <calculation>
 ```
 {% endcode %}
 
-## Rules
-
-* The body can combine `sum`, `count`, `min` and `max` of its parameters with arithmetic. Any other aggregate or field is refused.
-* The name cannot be the name of a built-in function, and each parameter name is used once.
-* Your aggregate works only in `stats`. In `eventstats`, `streamstats`, `timechart` and `chart` it is refused.
-* In `stats`, call it with field names as arguments, and an optional `AS` name.
+* The calculation uses functions of `stats` on the parameters: `max(v) - min(v)`, `sum(part) / sum(all)`, `avg(v)`. Percentiles such as `p95` cannot stand in it.
+* You call it with fields: `stats spread(host.cpu_percent) AS spread`.
+* It works in `stats`, `eventstats`, `streamstats`, `timechart` and `chart`, in every command behind it.
+* It cannot call itself. When it has the name of a function of StrikeQL, yours is used, and a note says so.
 
 ## Examples
 
-{% code title="Windows Data View | the exact share of error events per channel" %}
+{% code title="Windows Data View | the share of errors in each log" %}
 ```strikeql
 metadata.log_source IN ("System", "Application")
 | eval is_error = if(severity_id = 4, 1, 0), one = 1
@@ -36,7 +34,7 @@ metadata.log_source IN ("System", "Application")
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | the spread of CPU readings per Node" %}
+{% code title="Metrics Data View | how far the processor load of each Node goes up and down" %}
 ```strikeql
 event.action = "node.load"
 | defagg spread(v) = max(v) - min(v)
@@ -48,5 +46,5 @@ event.action = "node.load"
 ## Next steps
 
 * [stats](stats.md)
-* [let](let.md)
+* [let](let.md), for a function that works on one row
 * [Aggregate functions](../functions/aggregate.md)

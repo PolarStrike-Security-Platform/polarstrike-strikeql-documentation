@@ -1,69 +1,58 @@
 ---
-description: "Change and inspect text in StrikeQL with lower, upper, trim, substr, len, replace, split, strcat and the URL and Base64 functions."
+description: "Change and measure texts in StrikeQL with lower, trim, substr, len, replace, split, strcat and the URL and Base64 functions."
 tags: [StrikeQL, Functions, String]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # String functions
 
-String functions accept any value and work on its text. They count and cut by characters, not bytes. A result longer than 8 MiB is null.
+These functions change a text or measure it. They take every value, and work on it as you see it. They count letters and signs, not bytes.
 
-## Reference
+| Function | What it gives | Example |
+| --- | --- | --- |
+| `lower(value)` | The text in small letters. Two texts that a search takes as the same are the same behind it | `lower(user.name)` |
+| `upper(value)` | The text in capitals | `upper(device.hostname)` |
+| `trim(value)`, `ltrim(value)`, `rtrim(value)` | The text without white space at both ends, at the beginning, at the end | `trim(process.cmd_line)` |
+| `substr(value, start, [length])` | A part of the text. The first letter is 1. Below 0, `start` counts from the end | `substr(script.script_content, 1, 80)` |
+| `len(value)` | How many letters and signs it has | `len(script.script_content)` |
+| `replace(value, pattern, replacement)` | The text with every place that fits the [regular expression](../syntax/operators.md#regular-expressions) replaced. `$1` is what the first group found | `replace(unmapped.EventData.ApplicationPath, /^.*\\/, "")` |
+| `split(value, delimiter)` | A list: the text cut at each delimiter | `split(unmapped.EventData.LocalPorts, ",")` |
+| `strcat(value, …)` | All values joined into one text. When one is missing there is no result | `strcat(device.hostname, ":", win_service.name)` |
+| `urlencode(value)`, `urldecode(value)` | The text as it stands in an address, and back | `urldecode(unmapped.EventData.url)` |
+| `base64encode(value)`, `base64decode(value)` | The text as Base64, and back | `base64encode("Get-Service")` |
 
-| Signature | Returns | What it does | Example |
-| --- | --- | --- | --- |
-| `lower(value: any)` | string | The text in lowercase | `lower(unmapped.EventData.AppName)` |
-| `upper(value: any)` | string | The text in uppercase | `upper(device.hostname)` |
-| `trim(value: any)` | string | Removes spaces, tabs and line breaks at both ends | `trim(script.script_content)` |
-| `ltrim(value: any)` | string | Removes them at the start | `ltrim(process.cmd_line)` |
-| `rtrim(value: any)` | string | Removes them at the end | `rtrim(process.cmd_line)` |
-| `substr(value: any, start: int, length?: int)` | string | The characters from `start`, counted from 1. A negative `start` counts from the end. Without `length`, up to the end. | `substr(script.script_content, 1, 80)` |
-| `len(value: any)` | int | The number of characters | `len(script.script_content)` |
-| `replace(value: any, pattern: string, replacement: string)` | string | Replaces every match of a regular expression. The replacement can use a captured group as `$1` or `${name}`. An invalid pattern gives null. | `replace(unmapped.EventData.ApplicationPath, "^.*\\\\", "")` |
-| `split(value: any, delimiter: string)` | `array<string>` | Splits the text at each copy of the delimiter, taken as plain text, into a multivalue | `split(unmapped.EventData.LocalPorts, ",")` |
-| `strcat(value: any, ...)` | string | Joins the text of all arguments | `strcat(metadata.log_source, ":", metadata.event_code)` |
-| `urlencode(value: any)` | string | Percent-encodes every byte except letters, digits and `- _ . ~` | `urlencode(unmapped.EventData.url)` |
-| `urldecode(value: any)` | string | Decodes percent-encoding. Invalid input gives null. | `urldecode(unmapped.EventData.url)` |
-| `base64encode(value: any)` | string | The standard Base64 form of the text | `base64encode(unmapped.EventData.AppName)` |
-| `base64decode(value: any)` | string | Decodes standard Base64 into text. Text that is not Base64, or that does not decode to UTF-8 text, gives null. | `base64decode(encoded)` |
-
-{% hint style="info" %}
-In a quoted pattern, a backslash needs a second backslash, so `\\\\` in the query is one backslash in the regular expression, which matches one backslash in the value. See [Values and quoting](../syntax/values-and-quoting.md#windows-paths).
-{% endhint %}
+To put a missing value into `strcat`, write `coalesce(field, "")` in its place.
 
 ## Examples
 
-{% code title="Windows Data View | program names from firewall paths" %}
+{% code title="Windows Data View | the names of programs in firewall rules" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND isnotnull(unmapped.EventData.ApplicationPath)
-| eval program = lower(replace(unmapped.EventData.ApplicationPath, "^.*\\\\", ""))
-| stats count by program
-| sort -count
-| head 10
+metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall" AND unmapped.EventData.ApplicationPath = *
+| eval program = lower(replace(unmapped.EventData.ApplicationPath, /^.*\\/, ""))
+| top 10 program
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the longest PowerShell script blocks" %}
+{% code title="Windows Data View | the longest script blocks" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-| eval block_length = len(script.script_content), first_line = substr(script.script_content, 1, 80)
-| sort -block_length
-| fields @timestamp, device.hostname, block_length, first_line
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = 4104
+| eval length = len(script.script_content), beginning = substr(script.script_content, 1, 80)
+| sort -length
 | head 10
+| fields _time, device.hostname, length, beginning
 ```
 {% endcode %}
 
-{% code title="Any Data View | encode and decode a value" %}
+{% code title="Any Data View | encode a text and read it again" %}
 ```strikeql
-*
 | makeresults
-| eval encoded = base64encode("Get-Service"), decoded = base64decode(encoded), escaped = urlencode("a b&c")
+| eval encoded = base64encode("Get-Service"), decoded = base64decode(encoded), address = urlencode("a b&c")
 ```
 {% endcode %}
 
 ## Next steps
 
-* [Conditional functions](conditional.md)
-* [Structured data functions](structured-data.md)
-* [rex](../commands/rex.md)
+* [Multivalue functions](multivalue.md), for the list that `split` gives
+* [rex](../commands/rex.md), to take a part of a text into a column
+* [Conversion functions](conversion.md)

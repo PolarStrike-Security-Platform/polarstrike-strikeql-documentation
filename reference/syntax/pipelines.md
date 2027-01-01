@@ -1,23 +1,23 @@
 ---
-description: "Chain StrikeQL commands with the pipe, write subsearches, and follow the rules for where source, definition and write commands may stand."
+description: "Chain StrikeQL commands with the pipe, put a search inside a search, and know which commands stand first or last."
 tags: [StrikeQL, Syntax, Pipeline]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Pipelines
 
-A pipeline is a filter followed by commands, each after a `|`. Each command receives the table the stage before it produced, columns and rows, and returns a new table.
+A pipeline is a filter followed by commands, each behind a `|`. Every command gets the table that the one before it made, and gives a table to the next one.
 
-{% code title="Syntax | a filter, then one command per stage" %}
-```strikeql
+{% code title="Syntax | a filter, then one command after another" %}
+```text
 <filter>
-| <command> <arguments>
-| <command> <arguments> ...
+| <command> <what it needs>
+| <command> <what it needs>
 ```
 {% endcode %}
 
-{% code title="Windows Data View | Application log providers with ten or more errors" %}
+{% code title="Windows Data View | providers of the Application log with ten or more errors" %}
 ```strikeql
 metadata.log_source = "Application" AND severity_id IN (4, 5)
 | stats count AS errors, dc(metadata.event_code) AS event_ids by metadata.log_provider
@@ -27,60 +27,48 @@ metadata.log_source = "Application" AND severity_id IN (4, 5)
 ```
 {% endcode %}
 
-## Stages
-
-* Only a `|` outside strings, quoted names, regular expressions, parentheses and brackets starts a new stage. `||` is the boolean OR.
-* The first stage is always a filter. Write `*` when you only want to summarize. An optional `from`, `search` or `retrieve` source and the `earliest=` and `latest=` bounds belong to the first stage.
-* A stage with nothing after its `|` is refused.
-* Command names ignore letter case. An unknown command is refused, with a suggestion when a command has a similar name.
-* Commas separate the parts of a command. An empty part, as in `fields a,,b`, is refused.
-
 ## Rows and columns
 
-Rows start as the matched records. The fields of each record become columns, including the record fields that the Data View shows. Commands then add columns (`eval`, `rex`, `lookup`), remove them (`fields -`), summarize rows (`stats`, `timechart`) or reorder them (`sort`).
+The rows begin as the records that the filter found, and their fields are the columns. From there commands add columns (`eval`, `rex`, `lookup`), take some away (`fields`), sum up rows (`stats`, `timechart`) or put them in order (`sort`).
 
-* A field that a row does not have is empty (null) in that row.
-* A cell can hold several values, in order. See [Data types](../data-types.md#multivalue).
-* A pipeline result has at most 256 columns. See [Limits](../limits.md).
+* A column that a command makes hides a field of the same name from there on.
+* Behind `stats` and the other commands that sum up, only their own columns are left.
+* Without `sort`, records come newest first, and groups come in the order of their values.
+* A row that has no value for a column has nothing there. See [Missing values](expressions.md#missing-values).
 
-## Command clauses
+## Write a pipeline
 
-Some commands have keyword clauses, such as `BY`, `AS`, `OVER`, `OUTPUT`, `WITH`, `IN`, `THEN`, `UNTIL`, `WITHIN` and `KEEP`. Each command page lists its clauses. The editor refuses a query when:
+* Put each command on its own line. **Format StrikeQL** in the editor does it for you.
+* Commas stand between the columns or calculations of one command: `stats count, dc(user.name) by device.hostname`.
+* Options stand before what they belong to: `timechart span=1h count`.
+* The name of a column with a space stands in quotes: `stats count AS "Failed sign-ins"`.
+* A misspelled command is refused with a suggestion.
 
-* a required clause is missing, such as `OVER` in `chart`,
-* a clause that may appear once appears twice,
-* a clause that must come first does not, such as `BY` in `transaction`,
-* clauses are out of order, such as `BY` before `AS` in `stats`,
-* a clause does not belong to the command.
+## Which command stands where
 
-## Where commands may stand
-
-| Command | Rule |
+| Command | Place |
 | --- | --- |
-| `from`, `search`, `retrieve` | Only at the start of a query or of a subsearch |
-| `let`, `defagg`, `defpipe` | Before the stages that use what they define |
-| `explain` | Only as the last stage, and only in the main query, not in a subsearch |
-| `collect`, `outputlookup` | At most one, as the last stage, never inside a subsearch and never together with `explain` |
-| `set version=N` | Any stage; it changes no rows |
+| `from`, `search`, `retrieve` | At the beginning of a query or of a subsearch |
+| `makeresults`, `inputlookup` | They bring rows of their own, so they usually stand first |
+| `let`, `defagg`, `defpipe` | Before the command that uses what they define |
+| `collect`, `outputlookup`, `explain` | At the end of the query |
+
+There is no limit for the number of commands or for the rows between them. Large results go to the disk while the query runs.
 
 ## Subsearches
 
-A subsearch is a complete query in square brackets, with its own filter and pipeline. These commands and operators take one:
+A subsearch is a whole query in square brackets, with its own filter and commands.
 
-| Construct | Example |
+| Used by | Example |
 | --- | --- |
-| `join` | `join device.hostname [ ... ]` |
-| `append` | `append [ ... ]` |
-| `appendcols` | `appendcols [ ... ]` |
-| Subsearch membership | `device.hostname IN [ ... ]` |
+| [join](../commands/join.md) | `join device.hostname [ … ]` |
+| [append and appendcols](../commands/append-and-appendcols.md) | `append [ … ]` |
+| `IN`, in a condition | `device.hostname IN [ … ]` |
+| The filter of [retrieve](../commands/retrieve.md) | `filter=[ … ]` |
 
-* A subsearch reads the same Data View as the main query, unless it starts with `from`.
-* StrikeQL never uses a cut-short subsearch. `join`, `append` and `appendcols` use the complete result of their subsearch, and its rows count against the query memory. The values of an `IN [ ]` subsearch can total at most 64 KiB; see [Operators](operators.md#membership-from-a-subsearch).
-* Subsearches can nest up to 8 levels deep, with at most 256 subsearches in one query.
-
-{% code title="Windows Data View | hosts with application crashes, next to their System errors" %}
+{% code title="Windows Data View | hosts with crashes, beside their System errors" %}
 ```strikeql
-metadata.log_source = "Application" AND metadata.event_code = "1000"
+metadata.log_source = "Application" AND metadata.event_code = 1000
 | stats count AS crashes by device.hostname
 | join device.hostname [
     metadata.log_source = "System" AND severity_id IN (4, 5)
@@ -90,32 +78,23 @@ metadata.log_source = "Application" AND metadata.event_code = "1000"
 ```
 {% endcode %}
 
-## Language version
+* It reads the same Indexes and the same time range as the main query, unless it has its own `from`, `earliest=` or `latest=`.
+* Its answer is always complete. Nothing is cut off.
+* A subsearch can hold another one.
 
-A query runs with the current version of StrikeQL. A stage `set version=N` pins the version a saved query was written for. Under an older version, commands and functions added later are refused with "is not available in this query". You do not need `set` for new queries.
-
-## Limits
-
-| Limit | Value |
-| --- | --- |
-| Query as written | 4,096 bytes of UTF-8 text |
-| Query after macros are expanded | 65,536 bytes |
-| Tokens in the whole query | 4,096 |
-| Commands after macros and `defpipe` are expanded | 256 |
+`transaction` and `sequence` also use square brackets. There they hold a condition, and no search.
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| unknown pipeline command 'hed' | A command name is misspelled | Use the name the hint suggests, here `head` |
-| empty pipeline stage | The query ends with `\|`, or has `\| \|` | Remove the extra `\|`, or add a command after it |
-| A message that the source head must be the first stage | `from` or `retrieve` stands after a `\|` | Move it to the start of the query or of the subsearch |
-| A message that `explain` must be the last stage | A command follows `explain` | Move `explain` to the end |
-| A message that the subsearch returned too many rows | The subsearch found more rows than the Indexer allows | Narrow or summarize the subsearch |
+| A message that there is no such command, with a suggestion | The name is misspelled | Use the suggested name |
+| A message at the last `\|` | Nothing stands behind it, or two stand side by side | Take it out, or write a command |
+| A note that no record has a field, behind `stats` | `stats` leaves only its own columns | Add the field to `by`, or keep it with `latest(field)` or `values(field)` |
+| The table has more rows than are shown | A table in **Discover** shows a part of a long answer | Put `sort` and `head` at the end, or export it. See [Limits](../limits.md) |
 
 ## Next steps
 
 * [Commands](../commands/README.md)
 * [Expressions](expressions.md)
-* [Limits](../limits.md)
 * [Build tables and charts with pipelines](../../guides/pipelines-in-practice.md)

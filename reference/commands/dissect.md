@@ -1,68 +1,58 @@
 ---
-description: "Split text into columns by the fixed text between values, with the StrikeQL dissect command."
-tags: [StrikeQL, Commands, dissect, Extraction]
+description: "Take values out of a text by the fixed text between them, with the StrikeQL dissect command."
+tags: [StrikeQL, Commands, dissect]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # dissect
 
-`dissect` splits a text field on the fixed text between `%{name}` placeholders. It uses no regular expression, so it is the cheapest way to pull values out of text whose layout never changes. Ingest pipelines use the same templates.
+`dissect` takes values out of a text by the fixed text that stands between them. It is the simplest way for a text whose form never changes.
 
 ## Syntax
 
 {% code title="Syntax | the dissect command" %}
-```strikeql
-| dissect [field=<field>] "<template>"
+```text
+| dissect field=<field> "<pattern>"
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `field=<field>` | No | The text to read. `_message` by default. It is the only option. |
-| The template | Yes | One quoted template, last in the stage. It needs at least one named placeholder. |
-
-In the template:
-
-| You write | It means |
+| In the pattern | It means |
 | --- | --- |
-| `%{column}` | Keep the text up to the next fixed text in `column` |
-| `%{}` | Skip the text up to the next fixed text |
-| Any other text | Fixed text that must appear, in this order |
+| `%{name}` | The text up to the next fixed text goes into the column `name` |
+| `%{}` | The same, but it is passed over |
+| Everything else | Fixed text. It must stand there, in this order |
 
-## Behavior
+## What it gives
 
-* The template matches from the start of the text: fixed text before the first placeholder must be exactly the start of the value.
-* Each placeholder takes the text up to the first place where the next fixed text appears. The last placeholder, or one followed directly by another, takes the rest of the text.
-* A row whose text does not fit the template keeps its columns as they were. A new column stays empty in that row.
-* Captured values are text.
-* `dissect` runs on each Indexer, row by row.
+* The pattern begins at the beginning of the text.
+* The last `%{name}` takes the rest.
+* A row whose text does not fit stays as it is.
 
 ## Examples
 
-{% code title="Windows Data View | how PowerShell engines changed state" %}
+{% code title="Any Data View | the parts of a short line" %}
 ```strikeql
-metadata.log_source = "Windows PowerShell" AND metadata.event_code IN ("400", "403")
-| eval states = trim(replace(unmapped.EventData.details, "\s+", " "))
+| makeresults
+| eval line = "10.1.2.3 - ana [login] ok"
+| dissect field=line "%{address} - %{user} [%{action}] %{result}"
+| fields address, user, action, result
+```
+{% endcode %}
+
+{% code title="Windows Data View | how PowerShell changed its state" %}
+```strikeql
+metadata.log_source = "Windows PowerShell" AND metadata.event_code IN (400, 403)
+| eval states = trim(replace(unmapped.EventData.details, /\s+/, " "))
 | dissect field=states "NewEngineState=%{new_state} PreviousEngineState=%{previous_state} %{}"
 | stats count AS changes by previous_state, new_state
 ```
 {% endcode %}
 
-The `eval` stage turns every run of spaces, tabs and line breaks into one space, so the fixed text in the template matches.
-
-{% code title="Windows Data View | the provider name, read from the start of the raw event" %}
-```strikeql
-metadata.log_source = "Windows PowerShell"
-| dissect field=raw_data "<Event %{}<Provider Name='%{provider}'%{}"
-| stats count by provider
-```
-{% endcode %}
+`eval` puts one space in place of every line break and tab, so that the fixed text fits.
 
 ## Next steps
 
-* [grok](grok.md)
-* [rex](rex.md)
-* [extract](extract.md)
+* [grok](grok.md), for parts with a known form such as an address
+* [rex](rex.md), for a text whose form changes
+* [extract](extract.md), for pairs such as `user=ana`

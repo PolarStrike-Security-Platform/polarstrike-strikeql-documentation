@@ -1,55 +1,51 @@
 ---
-description: "Add the rows of a subsearch with the StrikeQL append command, or its columns with appendcols."
+description: "Add the rows of another search with the StrikeQL append command, or its columns with appendcols."
 tags: [StrikeQL, Commands, append, appendcols, Subsearch]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # append and appendcols
 
-`append` adds the rows of a subsearch below the current rows. `appendcols` adds the columns of a subsearch next to the current columns, and matches rows by their position.
+`append` puts the rows of another search below the rows you have. `appendcols` puts its columns beside them, row by row.
 
 ## Syntax
 
 {% code title="Syntax | the append and appendcols commands" %}
-```strikeql
-| append [ <subsearch> ]
-| appendcols [ <subsearch> ]
+```text
+| append [ <search> ]
+| appendcols [ <search> ]
 ```
 {% endcode %}
 
-## Arguments
+The square brackets belong to the command. Inside them stands a whole [subsearch](../syntax/pipelines.md#subsearches), with a filter and commands of its own.
 
-| Argument | Required | What it does |
+## What they give
+
+| Command | Rows | Columns |
 | --- | --- | --- |
-| `[ <subsearch> ]` | Yes | A whole query in square brackets, not empty. No other text can come before or after the brackets. |
+| `append` | Yours, then those of the other search | Those of both. Where a row has no such column, it has no value |
+| `appendcols` | Row 1 beside row 1, row 2 beside row 2. More rows of the other search make the table longer | Yours, then those of the other search. A column that both have stays as it is in yours |
 
-## How it works
-
-| Command | Columns | Rows |
-| --- | --- | --- |
-| `append` | The columns of both. A cell that a row does not have is empty. | The current rows, then the rows of the subsearch |
-| `appendcols` | The current columns, then the columns of the subsearch. When both have a column with the same name, the current one wins. | Row 1 of the subsearch joins row 1 of the result, and so on. More subsearch rows make the table longer. |
-
-Both follow the subsearch rules in [Pipelines](../syntax/pipelines.md#subsearches). `appendcols` depends on the order of both sides, so sort both.
+`appendcols` goes by the order of the rows only. To match rows by a value, use [join](join.md).
 
 ## Examples
 
-{% code title="Everything Data View | records per data_stream from two Indexes, in one table" %}
+{% code title="Everything Data View | records of two Indexes by kind, in one table" %}
 ```strikeql
 from index=metrics *
-| stats count AS records by data_stream
-| eval source_index = "metrics"
+| stats count AS records by event.action
+| eval source = "metrics"
 | append [
     from index=audit *
-    | stats count AS records by data_stream
-    | eval source_index = "audit"
+    | stats count AS records by event.action
+    | eval source = "audit"
   ]
 | sort -records
 ```
 {% endcode %}
 
-{% code title="Windows Data View | System and Application totals side by side" %}
+{% code title="Windows Data View | two totals side by side" %}
 ```strikeql
 metadata.log_source = "System"
 | stats count AS system_events
@@ -61,8 +57,12 @@ metadata.log_source = "System"
 ```
 {% endcode %}
 
+{% hint style="info" %}
+In a dashboard, `append` and `appendcols` are refused, because the filters of the dashboard could not reach the rows they bring in.
+{% endhint %}
+
 ## Next steps
 
 * [join](join.md)
 * [Pipelines](../syntax/pipelines.md)
-* [from and search](from.md)
+* [from](from.md)

@@ -1,96 +1,92 @@
 ---
-description: "Understand StrikeQL types, values, missing values, exact numbers and time units."
+description: "Know the kinds of values in StrikeQL: numbers, texts, times, lengths of time, addresses, lists and missing values, and how to turn one into another."
 tags: [StrikeQL, Types, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Data types
 
-StrikeQL keeps the type of every value from storage to the result. Text never turns into a number on its own, and a whole number stays exact.
+Every value has a kind, and it keeps it from the record to the result. You rarely need to think about it: a text that is as a whole a number, an address or a time is compared as one. `typeof(field)` shows the kind.
 
-## Types
+## Kinds of values
 
-| Type | Also written | Values | How the result shows it |
-| --- | --- | --- | --- |
-| `bool` | `boolean` | `true`, `false` | `true` or `false` |
-| `int` | `integer` | Exact whole numbers | A whole number |
-| `float` | | Finite decimal numbers | A number |
-| `number` | | `int` or `float` | A number |
-| `string` | | UTF-8 text | Text |
-| `multivalue` | `array` | An ordered list of values | A list |
-| `object` | | A structured value with named keys | An object |
-| `timestamp` | | A moment in UTC | An RFC 3339 time in UTC, such as `2026-12-04T08:02:11.5512345Z` |
-| `duration` | | An elapsed time, positive or negative | A number of seconds |
-| `ip` | `ipaddr` | An IPv4 or IPv6 address | Text |
-| `null` | | A missing or invalid value | Empty |
+| `typeof` says | What it is | Example |
+| --- | --- | --- |
+| `string` | A text | `System` |
+| `int` | A whole number | `7040` |
+| `float` | A number with a fraction | `99.5` |
+| `bool` | True or false | `true` |
+| `timestamp` | A moment, exact to a billionth of a second | `2026-12-04T08:02:11.5512345Z` |
+| `date` | A day | `2026-12-04` |
+| `duration` | A length of time | `5m` |
+| `ip`, `network`, `mac` | An address, a network, a hardware address | `10.0.0.1`, `10.0.0.0/8` |
+| `uuid` | An identifier of this form | `3f2b6c1e-…` |
+| `array` | A list, in order | `["admin", "user"]` |
+| `object` | A value with fields of its own | `{"name": "ana"}` |
+| `vector` | A list of numbers for [retrieve](commands/retrieve.md) | |
+| `bytes` | Something that is no text | |
+| `null` | No value | |
 
-Function descriptions also use `any` for an argument that accepts every type, and `array<T>` for a list whose items have type `T`.
-
-## How a value gets its type
-
-* A record field has a fixed type. See [Fields](fields.md#record-fields-of-atlas-indexes).
-* A document field takes the type of the stored value when the query runs. The editor treats it as `any` while you write.
-* When values of different types meet, for example in `values()` or in the results of `case()`, `int` and `float` give `number`, and other mixes give `any`.
-* `typeof(x)` returns the type name: `int`, `float`, `bool`, `string`, `object`, `multivalue` or `null`.
-
-{% code title="Windows Data View | see the types of three fields" %}
+{% code title="Windows Data View | the kinds of three fields" %}
 ```strikeql
 metadata.log_source = "System"
 | head 1
-| eval t_event = typeof(metadata.event_code), t_time = typeof(@timestamp), t_record = typeof(metadata.original_event_uid)
-| fields t_event, t_time, t_record
+| eval code = typeof(metadata.event_code), time = typeof(_time), level = typeof(severity_id)
+| fields code, time, level
 ```
 {% endcode %}
 
+## Texts that are numbers
+
+Many sources write numbers as texts. They work as numbers wherever a number is needed: in comparisons, in calculations, in `sum` and `avg`, and in the order of `sort`.
+
+| The text | Is it a number |
+| --- | --- |
+| `7040`, `-5`, `99.5` | Yes |
+| `0443`, `007` | No. A zero in front makes it a code |
+| `1.10`, `5.50` | No. A zero at the end is written in versions |
+| `1,500`, `10 MB` | No. Take the number out first, for example with [rex](commands/rex.md) |
+
+When a comparison or a calculation had to pass over such texts, a note beside the answer says how many.
+
 ## Numbers
 
-* Whole numbers in a query and whole numbers stored in records are exact. `sum()` and `range()` over whole numbers return exact whole numbers. An exact result too large to show is an error, never a rounded value.
-* `+`, `-`, `*` and `//` on two whole numbers stay exact; `/` always returns a decimal.
-* A result that is not a finite number, such as `0 / 0` or `ln(0)`, is null.
+* Whole numbers are exact in records, in calculations and in `sum`.
+* `/` gives the true quotient, `//` rounds it down.
+* A calculation without a result, such as a division by zero, gives no value.
 
-## Multivalue
+## Lists
 
-A multivalue is a field that holds a list, or the result of `values()`, `list()`, `split()`, `mvappend()` and the other multivalue functions. A single value given to a multivalue function acts as a list of one. A list stored as JSON text is read as a list by the multivalue functions. A multivalue function returns at most 100,000 items; a larger result is null.
+Some fields hold several values, and `values()`, `list()` and `split()` make lists. A condition on a list is true when one item fits. `mvcount(field) = 0` finds an empty list. See [Multivalue functions](functions/multivalue.md), and [mvexpand](commands/mvexpand.md) for one row per item.
 
-## Null
-
-Null means the field is missing or the value is not valid.
+## Missing values
 
 | Situation | What happens |
 | --- | --- |
-| A row lacks the field | The value is null |
-| A comparison or arithmetic with null | The result is null. See [Expressions](syntax/expressions.md#missing-values-and-three-valued-logic) |
-| The condition of `where` is null | The row is dropped |
-| A function receives null | Most functions return null. `if`, `case`, `coalesce`, `nullif`, `isnull`, `isnotnull`, `in`, `to_json`, `isjson`, `typeof`, `mvfilter`, `any` and `all` accept null and work with it. |
-| Aggregates | Null values are skipped: `count(field)` counts values that are not null, `sum()` and `avg()` ignore nulls, `values()` and `list()` leave them out |
-| `sort` | Nulls come last when sorting up and first when sorting down, unless you add `NULLS_FIRST` or `NULLS_LAST` |
-| Replace nulls | `fillnull`, `coalesce()` |
+| A comparison with a missing value | It is false |
+| Arithmetic and most functions | They give no value |
+| `stats` with the field in brackets | `count(field)`, `sum(field)` and the others pass it over |
+| `stats` with the field behind `by` | The rows without a value are a group of their own, at the end |
+| `sort` | Rows without a value come last, up and down. `NULLS_FIRST` puts them first |
+| To fill the gap | `fillnull`, or `coalesce(field, "none")` |
 
-## Time units
+An empty text `""` is a value, and not a missing one. See [Missing values](syntax/expressions.md#missing-values) for the tests.
 
-| Where | Units |
-| --- | --- |
-| Spans in `timechart`, `bin`, `transaction` and `sequence` | `ns`, `us`, `ms`, `s`, `m`, `h`, `d`, `w`; a number alone is seconds. The span must be positive. |
-| Time ranges (`earliest=`, `latest=`, the time picker) | `s`, `m`, `h` or `H`, `d`, `w`, `M` (month), `y` (year) |
-| `relative_time()` | `s`, `m`, `h`, `d`, `w` and the calendar units `mon`, `q`, `y`, also written out, such as `minutes` and `months` |
+## Turn one kind into another
 
-A wrong span or duration is refused with "invalid duration literal". A wrong time expression is refused with "invalid earliest time expression" or a similar message.
-
-## Convert between types
-
-| You need | Use |
-| --- | --- |
-| Text to a number, or a time or duration to seconds | `tonumber()` |
-| Any value to text, with an optional number format | `tostring()`, `printf()` |
-| Text or a number to true or false | `tobool()` |
-| RFC 3339 text or seconds since 1970 to a time | `totimestamp()` |
-| Text in your own format to a time | `strptime()` |
-| Several columns at once | `convert` |
+| You have | You want | Use |
+| --- | --- | --- |
+| A text | A number | `tonumber(field)` |
+| A time or a length of time | Seconds | `tonumber(field)` |
+| Any value | A text | `tostring(field)`, `printf("%.1f", field)` |
+| A text or seconds | A time | `totimestamp(field)` |
+| A text in another form | A time | `strptime(field, "%d.%m.%Y %H:%M")` |
+| A time | A text | `strftime(_time, "%Y-%m-%d %H:%M")` |
+| Several columns | One of four kinds | [convert](commands/convert.md) |
 
 ## Next steps
 
 * [Fields](fields.md)
 * [Expressions](syntax/expressions.md)
 * [Conversion functions](functions/conversion.md)
-* [convert](commands/convert.md)

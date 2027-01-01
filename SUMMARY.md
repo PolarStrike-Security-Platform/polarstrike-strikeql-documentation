@@ -35,8 +35,9 @@
   * [Comments](reference/syntax/comments.md)
   * [Macros](reference/syntax/macros.md)
 * [Commands](reference/commands/README.md)
-  * [from and search](reference/commands/from.md)
+  * [from](reference/commands/from.md)
   * [retrieve](reference/commands/retrieve.md)
+  * [fieldnames](reference/commands/fieldnames.md)
   * [makeresults](reference/commands/makeresults.md)
   * [stats](reference/commands/stats.md)
   * [eventstats](reference/commands/eventstats.md)
@@ -47,7 +48,7 @@
   * [bin](reference/commands/bin.md)
   * [where](reference/commands/where.md)
   * [eval](reference/commands/eval.md)
-  * [fields and table](reference/commands/fields.md)
+  * [fields](reference/commands/fields.md)
   * [rename](reference/commands/rename.md)
   * [sort](reference/commands/sort.md)
   * [head and tail](reference/commands/head-and-tail.md)
@@ -95,7 +96,7 @@
 * [Fields](reference/fields.md)
 * [Data types](reference/data-types.md)
 * [Limits](reference/limits.md)
-* [Error codes](reference/error-codes.md)
+* [Messages](reference/error-codes.md)
 
 ## Working with other technologies
 
@@ -103,4 +104,4 @@
 
 ## Troubleshooting
 
-* [Fix query errors and refusals](guides/errors-and-limits.md)
+* [Fix queries that are refused or find nothing](guides/errors-and-limits.md)

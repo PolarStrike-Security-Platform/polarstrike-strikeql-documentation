@@ -1,143 +1,137 @@
 ---
-description: "Look up any StrikeQL SQL diagnostic code, what causes it and how to fix the query."
+description: "Look up what StrikeQL tells you about a query: mistakes that stop it, questions it asks, and notes beside the answer, each with what to do."
 tags: [StrikeQL, Errors, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-05"
+updatedAt: "2027-01-01"
 ---
 
-# Error codes
+# Messages
 
-When StrikeQL refuses a query, it names the reason with a stable code: `SQL` and four digits. Use this page to look up a code and learn what to change in the query.
+StrikeQL says in one sentence what it has to say, and marks the place in the query. There are three kinds:
 
-## Where you find a code
-
-* **In the editor.** The line under an expanded StrikeQL editor starts with the first problem, for example "Error SQL1001 at line 3, column 3: unknown pipeline command 'hed'". **All diagnostics** lists every problem when there is more than one. Select a line to jump to the part of the query it marks.
-* **In Copy error details.** When a search fails after it started, the result area shows what went wrong, the possible causes and what to do. **Copy error details** copies the full report, including the code, for a support case.
-
-The first digit of the code names the family:
-
-| Family | Range | Area |
-| --- | --- | --- |
-| 1 | `SQL1001` to `SQL1028` | Text, syntax and the shape of the query |
-| 2 | `SQL2002` to `SQL2110` | Names: commands, functions, fields, sources, lookups, macros and your own functions |
-| 3 | `SQL3001` to `SQL3013` | Argument counts, types and meaning |
-| 4 | `SQL4002` to `SQL4007` | Access and writes |
-| 5 | `SQL5001` to `SQL5099` | Limits and consistency checks |
-
-## How the Console describes each family
-
-A failed search shows a plain title instead of the code. When the Console receives the code, **Copy error details** includes it.
-
-| Title on the screen | Codes |
+| Kind | What it means |
 | --- | --- |
-| The query was not accepted | Families 1 to 4 |
-| Query capacity is busy | `SQL5001` |
-| A background job ran out of time | `SQL5004` |
-| The query went over a limit | Every other family 5 code |
+| **Error** | The query cannot run. The sentence names a way out |
+| **Warning** | The query runs, and something looks like a mistake. Before a rule or a panel is saved with it, you confirm it |
+| **Note** | The query runs. The note tells how it was read, or what the answer leaves out |
 
-Some refusals reach the Console without their code. When an `IN [ ]` subsearch or an `IN lookup()` has too many values (`SQL5006`), or a subsearch result is incomplete (`SQL5005`), **Discover** shows **Some of what you entered was not accepted** and the sentence "Indexer rejected query syntax, scope or controls". [Errors and limits](../guides/errors-and-limits.md#fix-refusals-while-the-query-runs) says how to fix it.
+The editor shows errors and warnings while you type, each with its line and column. Notes that need the records stand beside the answer.
 
-## Text, syntax and query shape
+Most sentences name the corrected query, so you can copy it from there. The tables below list the common ones by topic.
 
-| Code | Message | Cause and fix |
+## Words and operators
+
+| You wrote | You read | What to do |
 | --- | --- | --- |
-| `SQL1001` | unknown command `{name}` | A stage starts with a word that is not a command or alias. Check the spelling against [Commands](commands/README.md). |
-| `SQL1002` | unknown function `{name}` | A call names no scalar, aggregate or `let` function. Define a `let` function before the stage that uses it. |
-| `SQL1003` | reserved word `{word}` used as a field | `AND`, `OR`, `NOT`, `IN`, `TO`, `LIKE`, `STARTSWITH`, `ENDSWITH`, `CONTAINS` or `BETWEEN` stands where a field belongs. Quote it: `'IN'`. |
-| `SQL1004` | unterminated string literal | Add the closing `"`. |
-| `SQL1005` | unterminated quoted identifier | Add the closing `'`. |
-| `SQL1006` | unterminated block comment | Close the triple-backtick comment. |
-| `SQL1007` | invalid escape `\{c}` in string | Use a supported escape. In a filter string, write `\\` for a backslash, for example in Windows paths. |
-| `SQL1008` | invalid number literal `{tok}` | Use a finite decimal or scientific number inside the 64-bit integer range. |
-| `SQL1009` | invalid duration literal `{tok}` | Use a positive number with `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`. Calendar units `mon`, `q` and `y` work only in `relative_time()`. |
-| `SQL1010` | invalid time literal `{tok}` | Use `now`, date math such as `now-1d/d`, RFC 3339, or epoch seconds. Also returned when the effective time window is reversed. |
-| `SQL1011` | invalid IP/CIDR literal `{tok}` | A CIDR value is malformed, such as `10.0.0.0/33`. Fix the address or prefix length. |
-| `SQL1012` | unexpected token `{tok}` | A token is not valid at that position, an invalid regular expression or flag, or a command argument the command does not accept. Read the message, and look at the part of the query the editor marks. |
-| `SQL1013` | unexpected end of input | The query ends inside a construct, or a required clause such as `OVER` in `chart` is missing. |
-| `SQL1014` | unbalanced `{bracket}` | Add the matching `)`, `]`, `}` or closing `/` of a regex. |
-| `SQL1015` | empty pipeline stage (nothing after `\|`) | Remove the trailing `\|` or add a command. |
-| `SQL1016` | trailing tokens after expression | A complete expression is followed by more tokens. Check for a missing operator, `AND` or `\|`. |
-| `SQL1017` | `{kw}` is only allowed at the start of a query | Move `from`, `search` or `retrieve` to the first stage. |
-| `SQL1018` | empty expression | An expression, `IN ()` list or comma-separated operand is empty. |
-| `SQL1019` | invalid field path `{path}` | Use a valid path, or a single-quoted identifier for a name with special characters. A double-quoted string cannot name a field. |
-| `SQL1020` | expected clause keyword after `{cmd}` | A command misses its keyword, for example `eval` without `field = expression`. |
-| `SQL1021` | numeric range bounds must be finite numbers | A comparison or range bound is not a number or RFC 3339 timestamp. Use a finite value, or `*` for an open bound. |
-| `SQL1022` | pipeline commands are not allowed in a filter-only expression | The editor accepts a filter only (for example an Indexer Policy filter). Remove the `\|` stages. |
-| `SQL1023` | query exceeds the executable UTF-8 byte limit | Shorten the query to 4,096 bytes or less. |
-| `SQL1024` | validation produced more diagnostics than one bounded response can publish | Fix the reported diagnostics, then validate again. |
-| `SQL1026` | StrikeQL macro expansion exceeds the executable byte profile | Reduce macro bodies, nesting or arguments so the expanded query stays within 65,536 bytes. |
-| `SQL1027` | query exceeds the executable token limit | Reduce the query to 4,096 tokens or fewer, counted after macro expansion: shorten value lists or remove stages. |
-| `SQL1028` | pipeline mutation commands cannot be introduced or changed by macro expansion | Write `collect` or `outputlookup` yourself as the last command. |
+| `error or warning` | or is searched as a word. Did you mean OR? | Write `OR`, or leave it when you mean the word |
+| `user=admin or user=root` | or stands beside a comparison, a bracket or an operator. | Write `OR`, or `"or"` for the word |
+| `a = 1 && b = 2` | && is not an operator. Did you mean AND? | Write `AND` |
+| `a <> 1` | <> is not an operator. Did you mean !=? | Write `!=` |
+| `error OR` | OR needs something behind it. | Write the other side, or `"OR"` for the word |
+| `error OR warn host=web01` | Words side by side belong together before OR. | Put brackets around what belongs together |
+| `status = 200 OR 404` | 404 alone is searched in every field. | Write `status IN (200, 404)` |
+| `port IN 443` | 443 is one value. | Write `port = 443` |
+| `message ~ denied` | ~ is not an operator. | Write `message:denied` |
+| `size > 1*` | A wildcard has no order. | Write one exact value |
+| `-debug error` | A - before a word is not an operator. | Write `NOT debug error` |
 
-## Names
+## Quotes, backslashes and brackets
 
-| Code | Message | Cause and fix |
+| You wrote | You read | What to do |
 | --- | --- | --- |
-| `SQL2002` | ambiguous reference `{name}` | Two fields resolve to the same output name. Qualify the namespace or quote the field. |
-| `SQL2003` | unknown named argument `{key}` for `{fn}` | A named argument is unknown, repeated, or also given by position. Also returned for a repeated source selector. |
-| `SQL2004` | unknown clause `{clause}` for command `{cmd}` | Use a clause the command declares. Also returned for `set` with a setting other than `version`. |
-| `SQL2005` | unknown model `{name}` | The Index is set up with a field layout that does not exist. Ask an operator to check the Index settings. |
-| `SQL2006` | unknown source `{index/view}` | A `from index=` name is not a valid concrete Index name. |
-| `SQL2007` | unknown lookup table `{name}` | Install the pack that ships the lookup, or upload the lookup first. |
-| `SQL2008` | undefined macro `{name}` or wrong arity | Check the macro name and its number of arguments. |
-| `SQL2009` (warning) | legacy bare metadata field `{name}` | The query used a legacy name such as `message`. Use `_message`. |
-| `SQL2010` | Data View source selection requires Control Plane resolution | A `view=` selector reached an Indexer. Run the query in the Console so the Control Plane resolves the Data View. |
-| `SQL2011` | retrieve candidate filters require structured field predicates | Put relevance terms after the `retrieve` options and structured predicates in `filter=`. |
-| `SQL2012` | language construct is not available in this query | Use a construct this query supports. |
-| `SQL2013` | field is unavailable in the selected data model | A record field that this Index does not have, for example `@timestamp` on an Index that only has `_ingest_at`, or `_time` in the filter. Use `@timestamp`, or the column a command created, after the first `\|`. |
-| `SQL2014` | runtime capability `{name}` is unavailable | A required capability, such as GeoIP data or an execution feature, is missing on a contributing Indexer. |
-| `SQL2015` | lookup table `{table}` has no column `{column}` | Use the key column or a declared output column. |
-| `SQL2101` | user function `{name}` shadows a built-in | Rename the `let`, `defagg` or `defpipe` definition. |
-| `SQL2102` | duplicate parameter `{name}` in `{fn}` | Use unique parameter names. |
-| `SQL2103` | recursive user function `{cycle}` | Remove the call cycle. |
-| `SQL2105` | UDF `{name}` references undeclared parameter `{p}` | Add the parameter to the definition. |
-| `SQL2106` | UDF call depth exceeded ({max}) | Reduce nesting of user function calls. |
-| `SQL2109` | UDF `{name}` is declared more than once in the same lexical scope | Rename or remove the later definition. |
-| `SQL2110` | pipeline UDF argument creates an unbracketed command boundary | Wrap a subsearch argument of a `defpipe` call in `[ ]`. |
+| `"ana` | The text begins with " and does not end. | Add the closing quote |
+| `O'Brien` | ' begins a text. To search the whole write "O'Brien". | Put the whole name in quotes |
+| `"C:\Windows"` | \W means nothing inside quotes. | Write each backslash twice: `"C:\\Windows"` |
+| `"C:\temp"` | \t would be a tab here. | The same: `"C:\\temp"` |
+| `message:12:30:05` | A value with a : in it stands in quotes. | `message:"12:30:05"` |
+| `http://example.com/a` | An address with : and // stands in quotes. | `"http://example.com/a"` |
+| `(error OR warn` | This ( has no end. | Add the closing bracket |
+| `error)` | This ) has no beginning. | Take it out, or add the opening bracket |
+| `user =~ /abc` | The pattern begins with / and does not end. | Add the closing `/` |
 
-## Argument counts, types and meaning
+## Fields
 
-| Code | Message | Cause and fix |
+| You wrote | You read | What to do |
 | --- | --- | --- |
-| `SQL3001` | `{fn}` expects at least {n} args, got {m} | Add the missing arguments. |
-| `SQL3002` | `{fn}` takes at most {n} args, got {m} | Remove extra arguments. |
-| `SQL3003` | arg {i} of `{fn}`: expected {type}, got {actual} | Cast or replace the argument. Also returned when a filter operation does not fit the field type, such as a range on a `string` field. |
-| `SQL3004` | named arg `{key}` of `{fn}`: expected {type}, got {actual} | Fix the named argument. Also returned for out-of-range `retrieve` options and for positional arguments after named ones. |
-| `SQL3005` | `{fn}` returns {type}, not valid here | A `where` predicate or a function result has the wrong type. Use a boolean predicate. |
-| `SQL3006` | cannot compare {t1} with {t2} | Cast one side, for example with `tonumber()` or `tostring()`. |
-| `SQL3007` | aggregate `{fn}` used outside a stats command | Move the aggregate into `stats`, `chart` or `timechart`. |
-| `SQL3008` | scalar `{fn}` used where an aggregate is required | Compute the value with `eval` first, then aggregate the new field. |
-| `SQL3011` | invalid time arithmetic: {expr} | Use timestamp plus or minus a duration, or timestamp minus timestamp. |
-| `SQL3012` | multivalue used where a scalar is required | Reduce it with `any()`, `all()` or an `mv` function. |
-| `SQL3013` | invalid command or expression semantics | A command or expression is valid syntax but cannot run, for example `explain` inside a subsearch. Read the message. |
+| A name that no record has | No record has a field usr. Did you mean user? | Take the suggested name. The list of fields in **Discover** shows all names |
+| `content-type = json` | A bare name has no sign -. | `content?type = json` in the filter |
+| `"user name" = ana` | "user name" is a text. | `user?name = ana` in the filter |
+| `` `user name` `` | ` calls a macro. | `user?name` in the filter, `"user name"` where a command takes a name |
+| `_foo = 1` | There is no such field of every record. | `?foo = 1` for a field `_foo` of the sender |
+| `sort dc(user)` | A column with brackets in its name stands in quotes. | `sort "dc(user)"`, or name the column with `AS` |
+| `eval _x = 1` | Names that begin with _ are kept for the fields of every record. | Choose a name without the `_` |
 
-## Access and writes
+## Commands and functions
 
-| Code | Message | Cause and fix |
+The commands stand here without the `|` in front of them.
+
+| You wrote | You read | What to do |
 | --- | --- | --- |
-| `SQL4002` | write capability required for `{cmd}` | `collect` or `outputlookup` needs a role that may write. |
-| `SQL4005` | effect command `{cmd}` blocked in preview/explain | Write commands do not run in preview or with `explain`. Run the query to execute them. |
-| `SQL4006` | `from` includes unauthorized source `{index}` | A `from index=` name is outside the Data View or your authorized Indexes. Narrow the source set. |
-| `SQL4007` | field `{field}` is restricted by field-level security | Remove the field, or validate with a role that may read it. |
+| `haed 5` | There is no command haed. Did you mean head? | Take the suggested name |
+| `search user=ana` | There is no command search. Write where. | Names of other languages are answered with the one of StrikeQL |
+| `error \|` | Behind this \| stands no command. | Write one, or take the `\|` out |
+| `head` | The search ends too early. Here can stand a number. | Write how many rows |
+| `stats count host` | host cannot stand here. Here can stand by, as, a comma or a pipe. | `stats count by host` |
+| `where lowr(user) = "a"` | There is no function lowr. Did you mean lower? | Take the suggested name |
+| `where match(user)` | match takes 2 values in the brackets. Here stands 1. | See the page of the [function](functions/README.md) |
+| `where sum(a) > 1` | sum counts over many rows. It stands behind stats, not in a calculation. | `stats sum(a) AS total`, then `where total > 1` |
+| `stats sum(a * 2)` | In the brackets of sum stands a field. | Calculate first: `eval x = a * 2`, then `stats sum(x)` |
+| `stats lower(user)` | lower works on one row. | Calculate first with `eval` |
 
-## Limits and consistency checks
+## Conditions behind a pipe
 
-| Code | Message | Cause and fix |
+| You wrote | You read | What to do |
 | --- | --- | --- |
-| `SQL5001` | concurrency limit reached | Searches no longer receive it: a search that finds every slot in use waits its turn. |
-| `SQL5002` | memory ceiling exceeded ({limit}) | A fixed pipeline limit was reached: more than 256 columns, a `streamstats` stage over 16,777,216 aggregate evaluations, or more than 250,000 rows or 64 MiB passed between Indexers for one pipeline. Name the fields you need with `table` or `fields`, or aggregate earlier. Query memory in use makes a search wait or spill to disk, not fail. |
-| `SQL5003` | scan ceiling exceeded ({rows}) | Searches no longer receive it: a scan has no row ceiling. |
-| `SQL5004` | query deadline exceeded ({ms}ms) | A background job ran longer than the job timeout of the Indexer Policy, 10 minutes by default. A search on a page has no time limit. Narrow the time range or the filter, or raise the job timeout. |
-| `SQL5005` | subsearch result cap exceeded ({cap}) | Searches no longer receive it for size: a subsearch is used complete, and its rows count against the query memory. A subsearch whose result is incomplete is still refused. |
-| `SQL5006` | IN/lookup set cap exceeded ({cap}) | The values from an `IN [ ]` subsearch or an `IN lookup()` total more than 64 KiB. Reduce the subsearch to one row for each value, for example with `stats count by <field>`, or use the `lookup` command for a large table. |
-| `SQL5007` | too many pipeline stages ({max}) | More than 256 commands after expansion. Simplify the pipeline. |
-| `SQL5008` | expression too deep ({max}) | Simplify the filter or expression. |
-| `SQL5011` | query source tree exceeds depth {max} | Reduce nested subsearch, membership, `append` or `join` depth below 8. |
-| `SQL5012` | query source tree exceeds {max} nodes | Reduce the number of nested sources below 256. |
-| `SQL5099` | compiler/runtime integrity check failed | The compiler and runtime disagree. Retry on Indexers that run the same release and report the compiler revision. |
+| `where message:denied` | Behind a pipe a text stands in quotes. | `where message:"denied"` |
+| `where user = ana` | No record has a field ana. A text stands in double quotes. | `where user = "ana"` |
+| `where a b` | Between a and b stands no operator. | Write `AND` or a comparison |
+| `where x = null` | Nothing is equal to null. | `where isnull(x)` |
+| `where 1 < a < 5` | Two comparisons are joined with AND. | `where 1 < a AND a < 5` |
+| `where size > 10MB` | 10MB is no number and no length of time. | `where size > 10000000` |
+| `where now() - _time > 300` | This is a length of time, and 300 has no unit. | `where now() - _time > 300s` |
+| `is_internal_ip(src_ip)` in the filter | Functions stand behind a pipe. | Behind a pipe: `where is_internal_ip(src_ip)` |
+
+## Time
+
+| You see | What to do |
+| --- | --- |
+| Days and times without a zone are UTC. | Nothing, when UTC is right. Else write `_zone = "Europe/Zurich"` at the beginning |
+| A message about a capital `M` | Write `m` for minutes or `mon` for months |
+| latest is not after earliest at this moment, so nothing can match. | Correct the two ends of the range |
+| A time range holds for the whole search. It cannot stand behind OR, NOT or in brackets. | Use a condition on `_time` in that place |
+| There is no zone with this name. | Write it like `"America/New_York"` or `"+01:00"` |
+| Rows have no time, and were left out. | `timechart`, `transaction` and `sequence` go by the time of the rows. Keep `_time` in the commands before them |
+
+## Notes beside the answer
+
+| You read | What it means |
+| --- | --- |
+| No record has a field usr, so its column is empty. | The rows are right, one column is empty. Correct its name |
+| 1,204 values of price are texts that are no plain numbers, and were not compared. | A comparison or a sum passed over them. Take the number out first, for example with [rex](commands/rex.md) |
+| 3 groups differ only in capitals, such as Admin and admin. | `by lower(user)` puts them together |
+| port holds numbers. "https" is no number, so nothing can match. | The value does not fit the field |
+| No message is exactly error. For the word inside write message:error. | `=` compares the whole value |
+| user.* is 14 fields. | So many fields fit the name with the wildcard |
+| 3 calculations divided by zero and gave nothing. | These rows have no value in the new column |
+| In the table admins 2 rows stand behind another one with the same key. | The last row of the lookup table is taken |
+| An Indexer did not answer. | The answer lacks the records that this Indexer holds. Look at its state under **Infrastructure**, **Indexers** |
+
+## Reading, writing and places in Atlas
+
+| You read | What to do |
+| --- | --- |
+| None of your roles may read these Indexes. | Ask an administrator to add your role in the [Indexer Policy](/docs/atlas/data-management/indexers.md) |
+| One search reads the Indexes of one technology. | Write one search for each. See [Sources](syntax/sources.md#indexes-of-other-technologies) |
+| The time range is set beside this search. | Take `earliest=` and `latest=` out of the main query |
+| Here a search only reads. | Take `collect` or `outputlookup` out. Rules, dashboards, saved searches, hunts, exports and reports do not write |
+| A filter is one condition. It has no pipe. | Take the commands out of a filter of a dashboard or a rule |
+| This search has a pipe, so its answer is a table and not a list of records. | Run it as a table, or take the commands out |
+| A search that writes needs the permission **Manage Indexes** | Ask for it, or take the last command out |
+
+Messages of the Console that are not about the query, such as a service that does not answer, stand in [Error codes of Atlas](/docs/atlas/reference/error-codes.md).
 
 ## Next steps
 
+* [Fix queries that are refused or find nothing](../guides/errors-and-limits.md)
+* [Write queries in the editor](../guides/query-editor.md)
 * [Limits](limits.md)
-* [Fix query errors and refusals](../guides/errors-and-limits.md)
-* [Syntax](syntax/README.md)

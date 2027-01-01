@@ -1,38 +1,30 @@
 ---
-description: "Define a pipeline piece you can reuse in the same query with the StrikeQL defpipe command."
+description: "Define a command of your own from other commands with the StrikeQL defpipe command."
 tags: [StrikeQL, Commands, defpipe]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # defpipe
 
-`defpipe` defines a named piece of pipeline. A later stage `| name(arguments)` is replaced by the stages of the piece, with each parameter replaced by the text of its argument.
+`defpipe` gives a name to one or more commands. You then use the name as a command, as often as you like in the same query.
 
 ## Syntax
 
-{% code title="Syntax | the defpipe command" %}
-```strikeql
-| defpipe <name>(<parameter>[, <parameter> ...]) = [ <stage> | <stage> ... ]
-| <name>(<argument>[, <argument> ...])
+{% code title="Syntax | the defpipe command, and the command it defines" %}
+```text
+| defpipe <name>(<parameter> [, <parameter> ...]) = [ <command> | <command> ... ]
+| <name>(<value> [, <value> ...])
 ```
 {% endcode %}
 
-## Rules
-
-* The body is a pipeline in square brackets, with no empty stage.
-* The name cannot be the name of a built-in command.
-* Each parameter name is used once.
-* A piece cannot call itself, either directly or through another piece.
-* An argument cannot contain a `|` of its own. Put a subsearch argument in `[ ]`.
-* A call passes exactly as many arguments as the definition has parameters.
-* Pieces can call other pieces at most 8 levels deep.
-
-A parameter is replaced only where it stands as a name, never inside text in quotes or inside a regular expression. The stages of a piece count toward the limit of 256 commands. See [Limits](../limits.md).
+* A parameter stands for one whole value or one whole name of a field. `f.name` or a part of a text cannot be made from it.
+* You give as many values as the definition has parameters. A name with a space stands in quotes.
+* A command of your own can use others of your own, but not itself.
 
 ## Examples
 
-{% code title="Windows Data View | a reusable top 10 report" %}
+{% code title="Windows Data View | a list of the ten most frequent values, for any field" %}
 ```strikeql
 metadata.log_source = "System"
 | defpipe top_ten(f) = [
@@ -44,17 +36,26 @@ metadata.log_source = "System"
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the same piece on another field" %}
+{% code title="Windows Data View | two reports with one definition" %}
 ```strikeql
 metadata.log_source = "Application"
-| defpipe top_ten(f) = [
-    stats count AS events by f
-    | sort -events
-    | head 10
+| defpipe top_three(f) = [
+    top 3 f
+    | rename f AS value
   ]
-| top_ten(unmapped.EventData.AppName)
+| top_three(metadata.log_provider)
+| append [
+    metadata.log_source = "Application"
+    | defpipe top_three(f) = [
+        top 3 f
+        | rename f AS value
+      ]
+    | top_three(metadata.event_code)
+  ]
 ```
 {% endcode %}
+
+To use the same commands in many queries, save them as a [macro](../syntax/macros.md) in a pack.
 
 ## Next steps
 

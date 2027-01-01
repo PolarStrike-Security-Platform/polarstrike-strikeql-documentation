@@ -1,118 +1,118 @@
 ---
-description: "Write the StrikeQL of dashboard visualizations and controls: a filter for the builder, a full pipeline for a StrikeQL panel, and the query that fills a control."
+description: "Write the StrikeQL of dashboards: a filter for the builder, a whole pipeline for a StrikeQL panel, and the query that fills a control."
 tags: [StrikeQL, Dashboards, Reports]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Write queries for dashboards and reports
 
-Every dashboard visualization runs StrikeQL. The builder takes a filter and counts the records it picks. A StrikeQL panel takes a whole pipeline and draws its result. Controls add terms to every panel, and a scheduled report runs the panels again. This page shows what each place takes, with panels from the Windows pack dashboards.
+Every panel of a dashboard runs StrikeQL. The builder takes a filter and counts for you. A StrikeQL panel takes a whole pipeline. A report runs the panels again on a schedule.
 
 | You want to | Read |
 | --- | --- |
 | Count records with the builder | [Write a builder filter](#write-a-builder-filter) |
 | Draw the result of a pipeline | [Write a panel pipeline](#write-a-panel-pipeline) |
-| Offer readers the values a query returns | [Write a control query](#write-a-control-query) |
-| Know how dashboard filters change each query | [How dashboard filters reach each panel](#how-dashboard-filters-reach-each-panel) |
+| Offer values to choose from | [Write a control query](#write-a-control-query) |
+| Know what the filters of a dashboard do to your query | [How dashboard filters reach each panel](#how-dashboard-filters-reach-each-panel) |
 
-To open the visualization editor, edit a dashboard you own and select **Create visualization**. A pack dashboard cannot be changed: duplicate it first. See [Build a dashboard](/docs/atlas/analytics/build-a-dashboard.md).
+To open the editor, edit a dashboard of your own and select **Create visualization**. The dashboard of a pack cannot be changed: duplicate it first. See [Build a dashboard](/docs/atlas/analytics/build-a-dashboard.md).
 
 ## Write a builder filter
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-dashboard-filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-dashboard-filter.webp" alt="The visualization editor in Builder mode with the Windows source, a StrikeQL filter for Application errors, the Builder and StrikeQL switch, and the live preview"></picture><figcaption><p>The builder counts the records a filter picks.</p></figcaption></figure>
+<figure><picture><source srcset="../.gitbook/assets/strikeql-dashboard-filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-dashboard-filter.webp" alt="The visualization editor in Builder mode with the Windows source, a StrikeQL filter for Application errors, the Builder and StrikeQL switch, and the live preview"></picture><figcaption><p>The builder counts the records of a filter.</p></figcaption></figure>
 
-1. **Source**: the Data View or Indexes the visualization reads.
-2. **Builder** and **StrikeQL** switch between the two ways to define the data.
-3. **Filter**: a StrikeQL filter, with no `|` stages. `*` counts every record. The editor suggests fields and values as in **Discover**.
-4. The preview follows your changes, over the time range of the dashboard.
+1. **Source**: the Data View or the Indexes that the panel reads.
+2. **Builder** and **StrikeQL** change between the two ways.
+3. **Filter**: which records count. It has no `|`. `*` takes all of them.
+4. The preview follows what you change.
 
-{% code title="Windows Data View | the Application crashes panel of the Applications dashboard" %}
+{% code title="Windows Data View | the filter of the panel for crashes" %}
 ```strikeql
-(metadata.log_provider = "Application Error" AND metadata.event_code = "1000")
+metadata.log_provider = "Application Error" AND metadata.event_code = 1000
 ```
 {% endcode %}
 
-The builder groups and measures the records itself, from the choices under the filter, such as **Group by** and the metrics. A pipeline in the filter is refused with **The builder takes a filter. Switch to StrikeQL to write a pipeline.**
+What is counted and how it is grouped you choose below the filter, with **Group by** and the metrics.
 
 ## Write a panel pipeline
 
 <figure><picture><source srcset="../.gitbook/assets/strikeql-dashboard-pipeline-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-dashboard-pipeline.webp" alt="The visualization editor in StrikeQL mode with a timechart pipeline in the StrikeQL pipeline editor, its Format button and the preview drawn as lines"></picture><figcaption><p>A StrikeQL panel draws the result of its pipeline.</p></figcaption></figure>
 
-Select **StrikeQL** beside **Data**. What you built so far is written as the pipeline that computes it.
+Select **StrikeQL** beside **Data**. What you built so far is there as a pipeline.
 
-1. **StrikeQL pipeline**: the whole pipeline, checked as you type.
-2. **Format** puts each stage on its own line. Read-only views of a query show it laid out the same way.
+1. **StrikeQL pipeline**: the whole query.
+2. **Format** puts each command on its own line.
 3. The preview draws the result.
 
-Below the editor, **Test pipeline** runs the pipeline over the dashboard time range and reports the shape of its result. **Visualization** offers the chart types that fit the result; a type that does not fit says what is missing.
+**Test pipeline** runs it over the time range of the dashboard. **Visualization** offers the charts that fit the result, and says what is missing for the others.
 
-{% code title="Windows Data View | the Application errors over time panel of the Applications dashboard" %}
+{% code title="Windows Data View | the panel for errors over time" %}
 ```strikeql
 metadata.log_source = "Application" AND severity_id IN (4, 5)
 | timechart span=1h count by metadata.log_provider
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the Crashing applications panel of the Applications dashboard" %}
+{% code title="Windows Data View | the panel for crashing applications" %}
 ```strikeql
-(metadata.log_provider = "Application Error" AND metadata.event_code = "1000")
-| stats count AS crashes, dc(device.hostname) AS hosts, values(unmapped.EventData.ModuleName) AS faulting_modules, latest(@timestamp) AS last_crash by unmapped.EventData.AppName, unmapped.EventData.AppVersion
+metadata.log_provider = "Application Error" AND metadata.event_code = 1000
+| stats count AS crashes, dc(device.hostname) AS hosts, values(unmapped.EventData.ModuleName) AS faulting_modules, latest(_time) AS last_crash by unmapped.EventData.AppName, unmapped.EventData.AppVersion
 | sort -crashes
 | head 25
 ```
 {% endcode %}
 
-A panel pipeline:
+What to keep in mind:
 
-* Returns at most 1,000 rows. End a wide result with `sort` and `head`.
-* Only reads. A pipeline that writes is refused with **Dashboard panels cannot run pipelines that write data.**
-* Is the only place for a `lookup` stage, such as the rule exceptions table of the Windows pack. The builder has no lookup stage.
-
-**Builder** comes back only while the pipeline says no more than the builder can, such as a filter followed by `stats` or `timechart`.
+* The time range is that of the dashboard. Do not write one into the query.
+* A panel shows up to 1,000 rows. End a long table with `sort` and `head`.
+* A panel only reads. `collect` and `outputlookup` are refused.
+* Give columns a name with `AS` that a reader understands. It stands in the chart.
 
 ## Write a control query
 
 <figure><picture><source srcset="../.gitbook/assets/strikeql-dashboard-control-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-dashboard-control.webp" alt="The Add control sheet with the Windows Data View, Values from a query chosen as the control type, and a StrikeQL filter in the values query editor"></picture><figcaption><p>A control can offer only the values that a query finds.</p></figcaption></figure>
 
-In edit mode, open **Controls** and select **Add StrikeQL control**.
+While you edit the dashboard, open **Controls** and select **Add StrikeQL control**.
 
-1. **Data view**: where the control reads its values.
-2. **Field**: the field whose values the control offers.
-3. **Values from a query** offers the distinct values of the field in the records the query picks.
-4. **Values query (StrikeQL)**: a filter, with no `|` stages.
+1. **Data view**: where the values come from.
+2. **Field**: the field whose values are offered.
+3. **Values from a query**: only the values in the records that the query finds.
+4. **Values query (StrikeQL)**: a filter without `|`.
 
-{% code title="Windows Data View | offer only the providers that wrote errors" %}
+{% code title="Windows Data View | offer only providers that wrote errors" %}
 ```strikeql
 metadata.log_source IN ("System", "Application") AND severity_id IN (4, 5)
 ```
 {% endcode %}
 
-With **Field** set to `metadata.log_provider`, readers pick from the providers that wrote errors, instead of every provider.
+With `metadata.log_provider` as the field, readers choose among the providers that had errors, and not among all.
 
 ## How dashboard filters reach each panel
 
-A control selection, the dashboard search bar and filter pills all add terms, joined with `AND`:
+What a reader chooses becomes a condition, and all conditions must be true:
 
-| What the reader does | Term it adds |
+| The reader | The condition |
 | --- | --- |
-| Picks a value in an **Options list** or **Values from a query** control | `field = "value"` |
+| Chooses a value in a control | `field = "value"` |
 | Moves a **Range slider** | `field >= low AND field <= high` |
-| Types in the dashboard search bar | The StrikeQL filter typed |
+| Types in the search bar of the dashboard | What he typed |
 
-* A builder visualization runs its own filter `AND` the dashboard terms.
-* A StrikeQL panel keeps its pipeline as written. The dashboard terms narrow its records before its first command, so its counts follow the filters.
-* A pipeline that replaces or adds rows of its own, with a stage such as `append` or `inputlookup`, cannot be narrowed. The editor refuses it with **Dashboard filters cannot constrain a pipeline that replaces or appends its input rows.**
+* A panel of the builder gets the conditions beside its own filter.
+* In a StrikeQL panel they stand in front of the first `|`. So the numbers follow the filters, and your pipeline stays as it is.
+* `append`, `appendcols`, `inputlookup` and `makeresults` bring rows from elsewhere, and a filter does not reach these. A panel with them is refused.
 
-A scheduled report runs the panels of one dashboard again, over the report's time range, and delivers the results as PDF or CSV. See [Generate and schedule reports](/docs/atlas/analytics/scheduled-reports.md).
+A scheduled report runs the panels of a dashboard over its own time range and sends the result as PDF or CSV. See [Generate and schedule reports](/docs/atlas/analytics/scheduled-reports.md).
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| **The builder takes a filter. Switch to StrikeQL to write a pipeline.** | The builder filter has `\|` stages | Remove the stages, or switch to **StrikeQL** |
-| **Dashboard panels cannot run pipelines that write data.** | The pipeline ends with `collect` or `outputlookup` | Remove the write command |
-| **Dashboard filters cannot constrain a pipeline that replaces or appends its input rows.** | A stage such as `append` or `inputlookup` | Remove the stage |
+| **The builder takes a filter. Switch to StrikeQL to write a pipeline.** | There is a `\|` in the filter of the builder | Take it away, or switch to **StrikeQL** |
+| The editor says that filters cannot reach the pipeline | A command brings rows from elsewhere | Take it away. To add columns from a table, use `lookup` |
+| No chart for this result | The table has a shape that no chart draws, such as texts only | End with a count: `stats`, `top` or `timechart` |
+| A chart with very many lines | The `by` field has many values | Take the most frequent ones with `top`, or choose another field |
 
 ## Next steps
 

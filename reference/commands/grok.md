@@ -1,72 +1,60 @@
 ---
-description: "Pull typed columns out of text while a query runs, with the StrikeQL grok command and its named patterns."
-tags: [StrikeQL, Commands, grok, Extraction]
+description: "Take values out of a text with named patterns such as an address or a number, with the StrikeQL grok command."
+tags: [StrikeQL, Commands, grok]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # grok
 
-`grok` matches a text field against a pattern built from named building blocks, such as `%{INT}` or `%{IP}`, and writes each capture to a column. It can turn a capture into a number as it extracts it. Ingest pipelines use the same patterns, so a pattern that works in a pack pipeline works here.
+`grok` takes values out of a text with patterns that have a name, such as `%{IP}` for an address. Packs use the same patterns.
 
 ## Syntax
 
 {% code title="Syntax | the grok command" %}
-```strikeql
-| grok [field=<field>] "<pattern>"
+```text
+| grok field=<field> "<pattern>"
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `field=<field>` | No | The text to read. `_message` by default. It is the only option. |
-| The pattern | Yes | One quoted pattern, last in the stage. It needs at least one capture. |
-
-In the pattern:
-
-| You write | It means |
+| In the pattern | It means |
 | --- | --- |
-| `%{NAME}` | Match the building block `NAME`, without keeping it |
-| `%{NAME:column}` | Match it and keep it in `column`, as text |
-| `%{NAME:column:int}` | Keep it as a whole number. `:float` keeps a decimal number, `:string` keeps text. |
-| Any other text | A regular expression, matched as written |
+| `%{IP:source}` | An address, kept in the column `source` |
+| `%{INT:port:int}` | A number, kept as a number. `float` and `string` work too |
+| `%{WORD}` | A word that must stand there, and is not kept |
+| Everything else | A [regular expression](../syntax/operators.md#regular-expressions) |
 
-## Building blocks
+The pattern is found anywhere in the text. At least one part needs a column. A row whose text does not fit stays as it is.
 
-| Kind | Names |
+## Names of patterns
+
+| For | Names |
 | --- | --- |
-| Text | `WORD`, `NOTSPACE`, `SPACE`, `DATA` (as little as possible), `GREEDYDATA` (as much as possible), `QUOTEDSTRING`, `QS`, `UUID`, `USERNAME`, `USER`, `LOGLEVEL` |
+| Words | `WORD`, `NOTSPACE`, `SPACE`, `DATA` (as little as possible), `GREEDYDATA` (as much as possible), `QUOTEDSTRING`, `QS`, `USERNAME`, `USER`, `UUID` |
 | Numbers | `INT`, `POSINT`, `NONNEGINT`, `BASE10NUM`, `NUMBER` |
-| Network | `IPV4`, `IPV6`, `IP`, `HOSTNAME`, `IPORHOST`, `PORT`, `MAC` |
-| Paths and addresses | `PATH`, `URIPATH`, `URIPARAM`, `URIPATHPARAM`, `URIPROTO`, `URIHOST`, `URI`, `EMAILLOCALPART`, `EMAILADDRESS` |
-| Time | `YEAR`, `MONTHNUM`, `MONTHDAY`, `HOUR`, `MINUTE`, `SECOND`, `TIME`, `TIMESTAMP_ISO8601`, `HTTPDATE` |
-| Web | `HTTPMETHOD`, `HTTPVERSION`, `COMMONAPACHELOG`, `COMBINEDAPACHELOG` |
+| Network | `IP`, `IPV6`, `HOSTNAME`, `IPORHOST`, `PORT`, `MAC` |
+| Paths and mail | `PATH`, `URIPATH`, `URIPARAM`, `URIPATHPARAM`, `URIPROTO`, `URIHOST`, `EMAILLOCALPART`, `EMAILADDRESS` |
+| Time | `YEAR`, `MONTHNUM`, `MONTHDAY`, `HOUR`, `MINUTE`, `SECOND`, `TIME` |
+| Web | `HTTPVERSION`, and `COMBINEDAPACHELOG` for a whole line of a web server |
 
-An unknown name, or a type other than `int`, `float` or `string`, is refused.
-
-## Behavior
-
-* The pattern matches anywhere in the text unless it starts with `^` or ends with `$`.
-* A row whose text does not match keeps its columns as they were. A new column stays empty in that row.
-* `grok` runs on each Indexer, row by row.
+`COMBINEDAPACHELOG` makes the columns `client.ip`, `ident`, `auth`, `timestamp`, `http.method`, `url.path`, `http.version`, `http.status`, `http.bytes`, `http.referrer` and `http.user_agent` by itself.
 
 ## Examples
 
-{% code title="Windows Data View | the range of record numbers in each Windows log" %}
+{% code title="Any Data View | the parts of a line of a firewall" %}
 ```strikeql
-metadata.log_source IN ("System", "Application")
-| grok field=raw_data "<EventRecordID>%{INT:record_number:int}</EventRecordID>"
-| stats min(record_number) AS first_record, max(record_number) AS last_record, count AS records by metadata.log_source
+| makeresults
+| eval line = "drop tcp 10.1.2.3:51000 -> 203.0.113.9:443"
+| grok field=line "%{WORD:action} %{WORD:protocol} %{IP:source}:%{INT:source_port:int} -> %{IP:target}:%{INT:target_port:int}"
+| fields action, protocol, source, source_port, target, target_port
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the highest PowerShell sequence number on each host" %}
+{% code title="Windows Data View | the first and the last record number of each log" %}
 ```strikeql
-metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
-| grok field=unmapped.EventData.details "SequenceNumber=%{INT:sequence:int}"
-| stats max(sequence) AS highest_sequence, count AS engines by device.hostname
+metadata.log_source IN ("System", "Application")
+| grok field=raw_data "<EventRecordID>%{INT:number:int}</EventRecordID>"
+| stats min(number) AS first_record, max(number) AS last_record, count AS records by metadata.log_source
 ```
 {% endcode %}
 
@@ -74,4 +62,4 @@ metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
 
 * [rex](rex.md)
 * [dissect](dissect.md)
-* [extract](extract.md)
+* [Operators](../syntax/operators.md#regular-expressions)

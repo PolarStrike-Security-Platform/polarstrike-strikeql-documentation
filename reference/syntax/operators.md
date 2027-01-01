@@ -1,73 +1,127 @@
 ---
-description: "Look up every StrikeQL filter operator, how to write it and exactly what it matches."
+description: "Look up every StrikeQL comparison: how to write it, what it finds, and how ranges, lists, networks, regular expressions and values from another search work."
 tags: [StrikeQL, Syntax, Operators]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Operators
 
-A filter operator compares one field with a value, a range, a list, a pattern or the result of another query. Every operator on this page works in the filter, before the first `|`, and in every editor that takes a filter only, such as a dashboard panel filter. Expressions in `eval` and `where` use the operators on the [Expressions](expressions.md) page instead.
+An operator compares a field with a value, a range, a list, a network, a pattern or what another search found. The operators work in the filter and behind a pipe, in `where`, `eval` and every other condition.
 
-## Operator table
+Behind a pipe a text stands in quotes, because a word without quotes is a field there. Three forms belong to the filter alone:
 
-| Operator | How to write it | Matches when | Notes |
-| --- | --- | --- | --- |
-| Field match | `field:value` | Text contains the value, ignoring case; numbers are equal by value; a value with `*` or `?` is a wildcard pattern over the whole value | See [Search](search.md#field-match-with-a-colon) |
-| Exact | `field = value`, `field == value` | The whole value is equal, ignoring case; numbers by value; `*` and `?` are wildcards | |
-| Not equal | `field != value`, `field <> value` | The value is not equal, or the field is missing | The same as `NOT field = value` |
-| Comparison | `field >= v`, `field <= v`, `field > v`, `field < v` | Number, duration or time order | `v` must be a finite number or an RFC 3339 time. Stored text that is not a number never matches. |
-| Range | `field:[a TO b]`, `field:{a TO b}`, `field:[a TO b}`, `field:{a TO b]` | The value lies between `a` and `b` | `[` and `]` include the bound, `{` and `}` exclude it, `*` leaves a side open |
-| Between | `field BETWEEN a AND b` | `a <= value <= b` | The same as `field:[a TO b]` |
-| List | `field IN (v1, v2, ...)` | The value equals any item | Ignores case, numbers by value, each item may be a wildcard pattern; the list cannot be empty |
-| Subsearch membership | `field IN [ <query> ]` | The value is one of the values another query returns | See [Membership from a subsearch](#membership-from-a-subsearch) |
-| Lookup membership | `field IN lookup("table")`, `field IN lookup("table", "column")` | The value is in the key column, or in the named column, of a lookup table | See [Membership from a lookup](#membership-from-a-lookup) |
-| LIKE | `field LIKE "pattern"` | `%` is any run of characters, `_` is one character | Covers the whole value, ignores case |
-| Starts, ends, contains | `field STARTSWITH "x"`, `field ENDSWITH "x"`, `field CONTAINS "x"` | The value starts with, ends with or contains the literal text | Ignores case; `*` and `?` are ordinary characters here |
-| Regular expression | `field =~ /pattern/flags` | The regular expression matches | Letter case matters unless you add the `i` flag. See [Regular expressions](#regular-expressions) |
-| Not a regular expression | `field !~ /pattern/flags` | The regular expression does not match | The same as `NOT field =~ /pattern/` |
-| CIDR | `field:203.0.113.0/24`, `field:"2001:db8::/32"` | The IP address is inside the block | Quote an IPv6 block, because it contains `:`. A block such as `10.0.0.0/33` is refused. |
-| Exists | `_exists_:field`, `field:*` | The field is present | |
+| In the filter | Behind a pipe |
+| --- | --- |
+| `severity_id = [3 TO 5]` | `severity_id IN 3 TO 5` |
+| `user.name = *`, `_exists_:user.name` | `isnotnull(user.name)` |
+| `user.name = svc_*` | `user.name = "svc_*"` |
 
-## Comparison, ranges and lists
+## Every operator
 
-{% code title="Windows Data View | two Service Control Manager events, by list" %}
+| Operator | Example | True when |
+| --- | --- | --- |
+| `=`, `==` | `status = "failure"` | The whole value is the same |
+| `!=` | `status != "success"` | The field has a value, and it is another one |
+| `:` | `message:"denied"` | The word, or the words side by side, stand in the field |
+| `<` `<=` `>` `>=` | `severity_id >= 4` | The number, time, length of time, address or text lies there in the order |
+| `= [a TO b]` | `severity_id = [3 TO 5]` | The value lies between the two, both included |
+| `BETWEEN a AND b` | `severity_id BETWEEN 3 AND 5` | The same |
+| `IN (…)` | `metadata.event_code IN (7036, 7040)` | The value is one of these |
+| `IN` a network | `src_endpoint.ip IN 10.0.0.0/8` | The address lies in the network |
+| `IN` a field | `"denied" IN message` | The word stands in the field |
+| `IN [ search ]` | `device.hostname IN [ … ]` | Another search found the value |
+| `IN lookup("table")` | `user.name IN lookup("admins")` | The value stands in the lookup table |
+| `NOT IN` | `severity_id NOT IN (1, 2)` | The opposite of each `IN` |
+| `LIKE` | `process.file.path LIKE "%\\Temp\\%"` | The whole value fits. `%` is any number of signs, `_` is one |
+| `CONTAINS` | `raw_data CONTAINS "token"` | The text stands anywhere in the value, also inside a word |
+| `STARTSWITH`, `ENDSWITH` | `user.name STARTSWITH "svc_"` | The value begins or ends with the text |
+| `=~`, `!~` | `user.name =~ /^svc_\d+$/` | The regular expression is found in the value, or is not |
+| `_exists_:` | `_exists_:user.name` | The field has a value. The same as `user.name = *` |
+
+Capitals do not matter in any of them. `CASE("Admin")` in place of a text makes them matter. `*` and `?` in a written text are wildcards, except behind `LIKE` and in regular expressions. See [Values and quoting](values-and-quoting.md).
+
+## Lists
+
+`IN` with brackets takes as many values as you need: numbers, texts, wildcards, networks and ranges side by side.
+
+{% code title="Windows Data View | two events of the Service Control Manager" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code IN ("7036", "7040")
+metadata.log_provider = "Service Control Manager" AND metadata.event_code IN (7036, 7040)
 ```
 {% endcode %}
 
-{% code title="Windows Data View | every System event ID from 7000 to 7999, by range" %}
+{% code title="Windows Data View | addresses of two networks, and one more" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code:[7000 TO 7999]
+src_endpoint.ip IN (10.0.0.0/8, 192.168.0.0/16, 203.0.113.7)
+```
+{% endcode %}
+
+One value alone is written with `=` and not with `IN`. A list has at least one value.
+
+## Ranges
+
+`[` and `]` include the value beside them, `{` and `}` leave it out. `*` leaves a side open.
+
+| You write | It finds |
+| --- | --- |
+| `severity_id = [3 TO 5]` | 3, 4 and 5 |
+| `severity_id = {3 TO 5]` | 4 and 5 |
+| `severity_id = [4 TO *]` | 4 and more |
+| `severity_id IN 3 TO 5` | 3, 4 and 5 |
+| `metadata.event_code IN (1102, 7000 TO 7999)` | 1102, and everything from 7000 to 7999 |
+
+{% code title="Windows Data View | every System event ID from 7000 to 7999" %}
+```strikeql
+metadata.log_source = "System" AND metadata.event_code = [7000 TO 7999]
 | stats count by metadata.event_code
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | Node samples with high processor use" %}
+The lower end stands first. A range that begins above its end is refused.
+
+## Addresses and networks
+
+Write an address or a network without quotes, IPv6 too. A network finds every address in it.
+
+{% code title="Windows Data View | sign-ins from outside the company networks" %}
 ```strikeql
-event.action = "node.load" AND host.cpu_percent >= 50
+metadata.event_code = 4624 AND src_endpoint.ip = * AND NOT src_endpoint.ip IN (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fe80::/10, ::1)
 ```
 {% endcode %}
 
-Quote a time value in the filter, because it contains `:`:
+An address is found in every spelling: `2001:db8::1` finds `2001:0DB8:0:0::1`, also where the field holds a text. A field that holds a network finds the addresses in it: `src_endpoint.ip IN allowed_network`.
 
-{% code title="Windows Data View | System events after a fixed time" %}
+## A word or a value in a field
+
+`IN` without brackets asks whether the left side is in the right side:
+
+| You write | It is true when |
+| --- | --- |
+| `"denied" IN message` | The word `denied` stands in `message`. The same as `message:"denied"` |
+| `"admin" IN user.groups` | The list `user.groups` has the item `admin` |
+| `user.name IN message` | The value of `user.name` stands in `message` of the same record |
+| `10.1.2.3 IN allowed_network` | The address lies in the network that the field holds |
+
+A word without quotes is a field on both sides of this `IN`, in the filter too. `IN` is written in capitals here.
+
+{% code title="Windows Data View | records whose message names the host" %}
 ```strikeql
-metadata.log_source = "System" AND @timestamp >= "2026-12-04T00:00:00Z"
+device.hostname IN message
+| stats count by device.hostname, metadata.event_code
 ```
 {% endcode %}
 
-## LIKE, STARTSWITH, ENDSWITH and CONTAINS
+## LIKE, CONTAINS, STARTSWITH and ENDSWITH
+
+The text stands in quotes. `CONTAINS` also finds a text inside a word, where `:` finds whole words only.
 
 {% code title="Windows Data View | firewall rules for programs under the Windows folder" %}
 ```strikeql
 metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-  AND unmapped.EventData.ApplicationPath LIKE "C:\\Windows\\%"
+  AND unmapped.EventData.ApplicationPath STARTSWITH "C:\\Windows\\"
 ```
 {% endcode %}
-
-A backslash inside a double-quoted filter value starts an escape, so a Windows path needs `\\` for each `\`. See [Values and quoting](values-and-quoting.md#windows-paths).
 
 {% code title="Windows Data View | System providers outside the Microsoft-Windows family" %}
 ```strikeql
@@ -76,74 +130,114 @@ metadata.log_source = "System" AND NOT metadata.log_provider STARTSWITH "Microso
 ```
 {% endcode %}
 
+A backslash in quotes is written twice. See [Values and quoting](values-and-quoting.md#windows-paths). A `*` or `?` that is meant as the sign itself is written `\*` or `\?`.
+
 ## Regular expressions
 
-Write the pattern after `=~` or `!~`, between slashes, as a double-quoted string or as one word without quotes.
+Write the pattern between slashes behind `=~` or `!~`. It is found anywhere in the value. `^` ties it to the beginning and `$` to the end.
 
-* Flags go after the closing slash: `i` ignores letter case, `m` makes `^` and `$` match at each line, and `s` lets `.` match a line break. Each flag may appear once.
-* Inside slashes, `\/` is a slash. Every other backslash sequence goes to the regular expression unchanged.
-* The pattern is checked before the query runs. An invalid pattern is refused, never a silent no-match.
-* A regular expression matches anywhere in the value unless you anchor it with `^` and `$`.
-
-{% code title="Windows Data View | script blocks that read processes or services, any letter case" %}
+{% code title="Windows Data View | script blocks that read processes or services" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-  AND script.script_content =~ /get-(process|service)/i
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = 4104
+  AND script.script_content =~ /get-(process|service)/
 ```
 {% endcode %}
 
-{% code title="Windows Data View | System providers whose names do not start with Microsoft-Windows-" %}
+{% code title="Windows Data View | System providers whose names do not begin with Microsoft-Windows-" %}
 ```strikeql
 metadata.log_source = "System" AND metadata.log_provider !~ /^Microsoft-Windows-/
 | stats count by metadata.log_provider
 ```
 {% endcode %}
 
+* Capitals do not matter. `CASE(/^Svc_[A-Z]+$/)` makes them matter.
+* Between slashes a backslash is written once, and a slash is `\/`. In quotes every backslash is written twice: `"^svc_\\d+$"`.
+* Two letters behind the last slash change how lines are read: `m` lets `^` and `$` meet every line, `s` lets `.` meet a line break.
+
+What a pattern can hold:
+
+| You write | It means |
+| --- | --- |
+| `.` | One sign, but no line break |
+| `[abc]` `[a-z]` `[^a]` | One of these signs, one from a to z, one that is none of them |
+| `\d` `\w` `\s` | A digit, a letter or digit or `_`, white space. `\D` `\W` `\S` are the opposite |
+| `\p{L}` `\p{Lu}` `\p{N}` | A letter, a capital, a number of any script |
+| `a\|b` | `a` or `b` |
+| `*` `+` `?` `{2}` `{2,5}` | How often. A `?` behind it takes as little as possible |
+| `^` `$` `\b` | The beginning, the end, the border of a word |
+| `(…)` `(?:…)` `(?<name>…)` | A group, a group without a number, a group with a name for [rex](../commands/rex.md) |
+| `(?m)` `(?s)` | The two letters from above, from here on |
+
+A pattern cannot look ahead or behind, or back at what a group found. Such a pattern is refused before the query runs. In place of `(?!…)` add a second condition with `NOT`.
+
 ## Membership from a subsearch
 
-`field IN [ <query> ]` runs the query in brackets first, then matches records whose field value is in its result. The query in brackets is a complete query, with its own filter and pipeline.
-
-* The subsearch must return a column with the same name as the field, or exactly one column.
-* A cell that holds several values adds each of them.
-* The values the subsearch returns can total at most 64 KiB. Every row counts, before repeated values are removed, and each value counts as its length plus 2 bytes. A larger set is refused, never cut short. Reduce the subsearch to one row for each value with `stats count by <field>`, as in the example below.
-* A subsearch with no rows matches nothing.
-* Your data access restrictions apply inside the subsearch too.
+`field IN [ … ]` runs the search in the brackets first, and finds the records whose value is in its answer.
 
 {% code title="Windows Data View | System errors on hosts where an application crashed" %}
 ```strikeql
 metadata.log_source = "System" AND severity_id IN (4, 5)
   AND device.hostname IN [
-      metadata.log_source = "Application" AND metadata.event_code = "1000"
+      metadata.log_source = "Application" AND metadata.event_code = 1000
       | stats count by device.hostname
-      | fields device.hostname
     ]
 ```
 {% endcode %}
 
+* The answer has a column with the name of the field, or exactly one column. Anything else is refused.
+* Capitals do not matter, as in every search.
+* The number of values has no limit. A search that finds none makes the condition false.
+* What your role may not see is hidden from the search in the brackets too.
+
 ## Membership from a lookup
 
-`field IN lookup("table")` matches values in the key column of a lookup table. `field IN lookup("table", "column")` matches values in the named column. A table value that contains `*` or `?` keeps its wildcard meaning, so a lookup table can hold patterns. The values of the column can total at most 64 KiB, counted the same way as for a subsearch. A larger table is refused: look it up with the `lookup` command instead.
+`field IN lookup("table")` finds values that stand in the first column of a lookup table. `lookup("table", "column")` takes another column. Capitals do not matter.
 
 {% code title="Windows Data View | changes to a LAPS password attribute in the directory" %}
 ```strikeql
-metadata.log_source = "Security" AND metadata.event_code = "5136" AND unmapped.EventData.AttributeLDAPDisplayName IN lookup("windows_laps_password_properties", "laps_password_attribute")
+metadata.log_source = "Security" AND metadata.event_code = 5136 AND unmapped.EventData.AttributeLDAPDisplayName IN lookup("windows_laps_password_properties", "laps_password_attribute")
 | stats count by device.hostname, unmapped.EventData.ObjectDN
 ```
 {% endcode %}
+
+Use the [lookup](../commands/lookup.md) command to add columns of the table to your rows.
+
+## Two fields
+
+Behind a pipe the right side can be a field too. Both values come from the record, so capitals matter.
+
+{% code title="Windows Data View | accounts that changed themselves" %}
+```strikeql
+metadata.log_source = "Security" AND user.name = * AND actor.user.name = *
+| where lower(user.name) = lower(actor.user.name)
+| stats count by user.name, metadata.event_code
+```
+{% endcode %}
+
+`LIKE`, `=~` and `!~` take a written pattern and no field.
+
+## Other ways to write it
+
+| Instead of | Write |
+| --- | --- |
+| `&&`, `\|\|`, `!` | `AND`, `OR`, `NOT` |
+| `<>` | `!=` |
+| `IN` with one value and no brackets | `field = "one value"` |
+| A number behind a comparison with `OR`, such as 200 or 404 | `status_code IN (200, 404)` |
+| `user.name = null` | `NOT user.name = *`, or `isnull(user.name)` behind a pipe |
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| unknown lookup table | The table name is wrong, or the table is not installed | Use the table name, such as `windows_laps_password_properties`, not the pack file name |
-| A message that the lookup column does not exist | The table has no column with that name | Use a column the table declares |
-| A message that the CIDR block is invalid | The prefix length is too long, such as `/33` for IPv4 | Use a prefix from 0 to 32 for IPv4, or 0 to 128 for IPv6 |
-| A message that a list is empty | `IN ()` has no items | Add at least one value |
-| **Some of what you entered was not accepted** after a search with `IN [ ]` or `IN lookup()` | The values from the subsearch or the lookup column total more than 64 KiB | Reduce the subsearch to one row for each value with `stats count by <field>`, or narrow it. For a large lookup table, use the `lookup` command. |
+| `IN` finds nothing, and a note says that no record has the field | A word without quotes beside `IN` is a field | Put the text in quotes: `"denied" IN message` |
+| `>` finds too little, and a note counts values that were not compared | The field holds texts that are no plain numbers, such as `5.50` or `10 MB` | Take the number out first, for example with [rex](../commands/rex.md) |
+| A regular expression is refused | It looks ahead or behind, or a bracket has no end | Read the message: it marks the place |
+| The subsearch is refused because it has several columns | No column has the name of the field | Name one column at its end, with `fields device.hostname` |
 
 ## Next steps
 
-* [Search](search.md)
 * [Boolean logic](boolean-logic.md)
 * [Values and quoting](values-and-quoting.md)
+* [Expressions](expressions.md)
 * [lookup](../commands/lookup.md)

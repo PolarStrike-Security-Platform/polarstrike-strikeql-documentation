@@ -1,141 +1,128 @@
 ---
-description: "See what a StrikeQL search will read before you run it, read how a pipeline ran, and write queries that read less and finish sooner."
+description: "Write StrikeQL that reads less and answers sooner: short time ranges, exact conditions in the filter, and named columns."
 tags: [StrikeQL, Performance, Explain]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Keep queries fast
 
-Most of a query's cost is decided before any command runs: how much stored data the Indexers open, how many records they read, and how many columns the pipeline keeps. This page shows how to see that cost, and how to keep it small.
+How long a query takes depends mostly on how many records it has to look at. Three habits keep that number small: a short time range, exact conditions in the filter, and only the columns you need.
 
 | You want to | Read |
 | --- | --- |
-| See what a search will read before you run it | [Preview what a search reads](#preview-what-a-search-reads) |
-| See how a pipeline ran across the Indexers | [Read how a pipeline ran](#read-how-a-pipeline-ran) |
-| Make the Indexers skip data | [Filter before the first stage](#filter-before-the-first-stage) |
-| Avoid the 256-column limit | [Name the fields you need](#name-the-fields-you-need) |
-| Run a search that needs more time | [Give long searches more time](#give-long-searches-more-time) |
+| Read fewer records | [Say it in the filter](#say-it-in-the-filter) |
+| Choose conditions that are fast | [Put an exact condition first](#put-an-exact-condition-first) |
+| Count over very many values | [Hold less at a time](#hold-less-at-a-time) |
+| See how a query will run | [Look at the steps](#look-at-the-steps) |
+| Run something long | [Let a long search run](#let-a-long-search-run) |
 
-## Preview what a search reads
+## Say it in the filter
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-performance-explain-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-performance-explain.webp" alt="The Explain query sheet for a search of System errors and warnings, with the stored segments and records the search reads, its workload, how the search narrows step by step and the query as it runs"></picture><figcaption><p>Explain query shows what a search will read, without running it.</p></figcaption></figure>
+What stands in front of the first `|` decides what is read. A `where` behind it comes too late: the records are read already.
 
-Run a search without a pipeline, open **Search actions** and select **Explain query**.
-
-1. **What the search reads**: **Segments to read** and **Records to scan**, estimated from what each Indexer knows about its stored data.
-2. **Workload**: the queue the search waits in, short or long, and when it stops.
-3. **How the search narrows**: the stored segments left after each step, from **Stored** to **In the time window**, **After field filters** and **After message terms**. The fewer that remain, the faster the search.
-4. **Query**: the search as the Indexer runs it, after the Data View and your role's limits are added.
-
-**Explain query** works on a search without a pipeline. For a pipeline, read the details above its result, or end the pipeline with `| explain`, which returns the plan instead of rows. See [explain](../reference/commands/explain.md).
-
-## Read how a pipeline ran
-
-<figure><picture><source srcset="../.gitbook/assets/strikeql-performance-pipeline-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-performance-pipeline.webp" alt="The details above a pipeline result in Discover, with the number of output rows, the input coverage, how the answers were combined and how many data shards answered"></picture><figcaption><p>The details above a pipeline result say how complete it is and how it was combined.</p></figcaption></figure>
-
-1. **N output rows**: how many rows the pipeline returned.
-2. **Complete input coverage** or **Partial input coverage**: whether every data shard the query needed answered.
-3. How the Control Plane combined the answers of the Indexers, such as **Single contributor result** or **Global aggregate merge**. See [How StrikeQL works](how-strikeql-works.md#how-a-query-runs-across-indexers).
-4. **N of M data shards answered.** A missing shard makes the result partial.
-
-## Filter before the first stage
-
-Terms before the first `|` let the Indexers skip stored data and records. A `where` runs only after the records are read.
-
-{% code title="Windows Data View | slower: the event ID is tested after every System record is read" %}
+{% code title="Windows Data View | slower: every event of the log is read, and then most are thrown away" %}
 ```strikeql
 metadata.log_source = "System"
-| where metadata.event_code = "7040"
+| where metadata.event_code = 7040
 | stats count AS changes by win_service.name
 ```
 {% endcode %}
 
-{% code title="Windows Data View | faster: the filter picks the records first" %}
+{% code title="Windows Data View | faster: only the events you want are read" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.event_code = 7040
 | stats count AS changes by win_service.name
 ```
 {% endcode %}
 
-Not every term can skip data. Exact values (`=` and `IN` without wildcards), contains without wildcards (`:`) and number ranges can. `NOT`, wildcards, regular expressions, CIDR blocks and free text cannot: the Indexer reads every record and tests it. Put at least one exact term, such as the channel and the event ID, beside them.
+Both give the same answer.
 
-Pick the shortest time range that answers the question. The time range is the first thing an Indexer uses to skip data, and it also picks the queue:
+Choose the shortest time range that answers your question, and the Data View or the Index that holds the data. **Everything** reads everything.
 
-| Queue | When | Searches that run at the same time on one Indexer |
-| --- | --- | --- |
-| Short | 2 hours or less, over named Indexes | 16 by default |
-| Long | More than 2 hours, an open time range, or a wildcard Index | 4 by default |
+## Put an exact condition first
 
-A search that finds its queue full waits its turn. The wait counts toward the query timeout. See [Limits](../reference/limits.md#indexer-policy-query-settings).
-
-## Name the fields you need
-
-A pipeline keeps its rows in a table of at most 256 columns. How many columns it starts with depends on its commands:
-
-* When the pipeline builds a new table from named fields, the Indexer loads only the fields it names, plus `@timestamp`, `_severity`, `_message` and `_index`. These commands build a new table: `stats`, `timechart`, `chart`, `top`, `rare`, `xyseries`, `transaction`, `sequence`, `table` or `fields` with a list of names, `makeresults` and `inputlookup`.
-* Otherwise the table starts with every field the matching records carry. Windows events carry many different `unmapped.EventData` fields, so thousands of events can carry more than 256.
-
-A pipeline that keeps whole records, such as one that ends with `| head 20`, keeps every field. So does a pipeline where one of these stages comes before the first table-building command: `fields -`, `fillnull` without a field list, `addtotals`, `transpose`, `untable`, a wildcard in `fields`, `rename` or `foreach`, or `rename` to a name nothing else uses.
-
-{% code title="Windows Data View | may pass 256 columns: whole records of every System event" %}
-```strikeql
-metadata.log_source = "System"
-| head 20
-```
-{% endcode %}
-
-{% code title="Windows Data View | stays small: only the named fields are loaded" %}
-```strikeql
-metadata.log_source = "System"
-| table @timestamp, device.hostname, metadata.log_provider, metadata.event_code, _message
-| head 20
-```
-{% endcode %}
-
-To browse whole records, run the filter alone. The **Documents** tab pages through records and builds no pipeline table.
-
-## Give long searches more time
-
-A search that does not finish within the query timeout, 30 seconds by default, stops with **The query ran out of time**. Before you give it more time, narrow it:
-
-* Shorten the time range, or add exact terms before the first `|`.
-* Group many values with `stats ... by`, and keep `timechart ... by` for a few series. Each `by` value of `timechart` is a column.
-* End wide results with `sort` and `head`. **Discover** and dashboards return at most 1,000 pipeline rows.
-
-When the search really needs more time, select **Run as background job** in **Search actions**. A background job runs the same query under the job timeout, 600 seconds by default, and you open its result when it finishes.
-
-### Exact or approximate counts
-
-Exact functions keep every distinct value in memory. Their approximate forms use a fixed amount of memory:
-
-| Exact | Approximate |
+| Condition | Speed |
 | --- | --- |
-| `dc(field)` | `estdc(field)` |
-| `median(field)` | `estmedian(field)` |
-| `perc95(field)` | `estperc95(field)` |
+| A whole value: `metadata.event_code = 7040`, `IN (…)` | Fast |
+| A whole word: `message:timeout`, `printer` | Fast |
+| A range or a network: `severity_id >= 4`, `src_endpoint.ip = 10.0.0.0/8` | Fast |
+| The beginning of a value: `metadata.log_provider = "Microsoft-*"` | Fast, when it is not very short |
+| A part in the middle of a field: `"*text*"`, `CONTAINS`, `ENDSWITH` | Slower, and very slow with one or two letters |
+| A regular expression | Slower. Faster with a whole word in it |
+| A part in the middle without a field: `*text*` | Slowest. Name the field |
+| `NOT` alone | It finds nearly everything, so nearly everything is read |
 
-{% code title="Windows Data View | approximate number of distinct script blocks per hour" %}
+Slower conditions are fine beside a fast one. Name the log and the event ID, and then look for the text:
+
+{% code title="Windows Data View | an exact condition beside a slow one" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-| timechart span=1h estdc(script.uid) AS script_blocks
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = 4104
+  AND script.script_content CONTAINS "DownloadString"
 ```
 {% endcode %}
 
-A result that used an approximate function shows **Calculated values are approximate.** Keep exact functions in Detection Rules, where a threshold must count exactly.
+You need not put them in an order yourself. The fast ones are used first, wherever they stand.
+
+## Hold less at a time
+
+Commands such as `where` and `eval` work row by row. `sort`, `stats`, `join` and some others have to hold rows or groups. What does not fit into memory goes to the disk, so the query still ends, and takes longer.
+
+* End `sort` with `head` when you want the largest only.
+* Group by fields with few values, not by a text that is different in every record.
+* Name the columns you need before a large `sort`, `join` or `dedup`:
+
+{% code title="Windows Data View | only three columns are held" %}
+```strikeql
+metadata.log_source = "System"
+| fields _time, device.hostname, metadata.event_code
+| sort device.hostname, _time
+```
+{% endcode %}
+
+* When a number that is nearly right is enough, use a function that estimates. It needs very little memory:
+
+| Exact | Estimated |
+| --- | --- |
+| `dc(field)` | `estdc(field)`, usually within 1 percent |
+| `median(field)` | `estmedian(field)` |
+| `perc95(field)` | `estperc95(field)`, at most 1 percent away |
+
+Keep the exact ones in Detection Rules, where a limit decides.
+
+## Look at the steps
+
+Put `explain` at the end to see the steps of a query without running it. It says which of them go row by row, and which have to hold rows:
+
+{% code title="Windows Data View | look at a query before it runs" %}
+```strikeql
+metadata.log_source = "System" AND metadata.event_code IN (7036, 7040)
+| stats count AS changes by win_service.name
+| sort -changes
+| explain
+```
+{% endcode %}
+
+See [explain](../reference/commands/explain.md).
+
+## Let a long search run
+
+A search over months of data may take its time. Open **Search actions** and select **Run as background job**. It goes on when you leave the page, and you open the result when it is there. **Stop** ends a search that you do not need any more.
+
+Before you start it, try the query on one hour. A mistake shows itself there just as well.
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| **The query ran out of time** | The search read more than it could within the query timeout | Narrow the time range or the filter, or use **Run as background job** |
-| pipeline working set exceeds 256 columns | A stage keeps whole records with more than 256 different fields | Name the fields with `table` or `fields`, or aggregate with `stats`, before that stage |
-| **Pipeline cost plans are available in the pipeline execution details; search explain accepts filter documents only.** | **Explain query** was selected for a pipeline | Read the details above the pipeline result, or end the pipeline with `\| explain` |
-| **Partial input coverage** | A data shard did not answer | Check the Indexers, then run the query again |
+| A search takes long and finds little | It has no fast condition | Name a field with its whole value |
+| A search takes long and finds very much | The time range or the Data View is wider than your question | Shorten the range, or add a condition |
+| A table takes long, and the same filter alone is quick | A command holds many rows | Look with `explain`, and name fewer columns before it |
+| **Something is missing** above the answer | Some records could not be read | Read the sentence beside it. See [Indexers](/docs/atlas/data-management/indexers.md) |
 
 ## Next steps
 
 * [How StrikeQL works](how-strikeql-works.md)
-* [Fix query errors and refusals](errors-and-limits.md)
 * [Limits](../reference/limits.md)
 * [explain](../reference/commands/explain.md)
+* [Fix queries that are refused or find nothing](errors-and-limits.md)

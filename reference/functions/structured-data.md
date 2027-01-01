@@ -1,57 +1,55 @@
 ---
-description: "Read JSON text and structured values in StrikeQL with parse_json, to_json, isjson and spath."
+description: "Read values out of JSON in StrikeQL with parse_json, spath, isjson and to_json."
 tags: [StrikeQL, Functions, JSON]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Structured data functions
 
-These functions turn JSON text into structured values and back, and read values out of either. They read at most 100,000 JSON parts. A JSON object with the same key twice is invalid, so the same text can never give two different values.
+These functions read JSON that stands as a text in a field, and write a value as JSON.
 
-## Reference
-
-| Signature | Returns | What it does | Example |
-| --- | --- | --- | --- |
-| `parse_json(value: string)` | any | Turns JSON text into an object, list, text, number, true or false, or null. Invalid JSON gives null. Also `fromjson`. | `parse_json(unmapped.EventData.Json)` |
-| `to_json(value: any)` | string | Writes a value as JSON, with object keys in alphabetical order. Accepts null. Also `tojson`. | `to_json(collector.inputs)` |
-| `isjson(value: string)` | bool | True when the text is valid JSON with no repeated keys. Null gives false. Also `is_json` and `json_valid`. | `isjson(unmapped.EventData.Json)` |
-| `spath(value: any, path: string)` | any | Reads one value from JSON text or a structured value, and keeps its JSON type. A path that is not there gives null. | `spath(collector, "inputs[*].kind")` |
-
-## spath paths
-
-| Form | Example | Reads |
+| Function | What it gives | Example |
 | --- | --- | --- |
-| Dotted path | `"a.b.c"` | Nested keys |
-| List item | `"inputs[0]"` | One item, counted from 0 |
-| Every item | `"inputs[*].kind"` | One key from every item, as a multivalue |
-| Quoted key | `"root['child key']"` | A key with spaces or other characters |
-| JSON Pointer | `"/inputs/0/kind"` | Starts with `/`. Write `~0` for `~` and `~1` for `/`. |
+| `parse_json(value)`, `fromjson` | The value that the text holds: an object, a list, a number | `parse_json(unmapped.EventData.Json)` |
+| `spath(value, path)` | One value out of a JSON text or an object | `spath(doc, "service.name")` |
+| `isjson(value)`, `is_json`, `json_valid` | True when the text is JSON, and no object in it has the same name twice | `isjson(unmapped.EventData.Json)` |
+| `to_json(value)`, `tojson` | The value as a JSON text | `to_json(collector.inputs)` |
 
-A path can be at most 64 KiB long and have at most 256 steps.
+Fields inside an object need no function: `doc.service.name` leads into it, also behind `parse_json`.
+
+## Paths of spath
+
+| Path | It reads |
+| --- | --- |
+| `"service.name"` | `name` in `service` |
+| `"inputs[0]"` | The first item of a list |
+| `"inputs[*].kind"` | The `kind` of every item, as a list |
+| `"root['a name']"` | A name with a space |
+| `"/inputs/0/kind"` | The same as `inputs[0].kind`, as a JSON Pointer |
 
 ## Examples
 
-{% code title="Metrics Data View | the input kinds of each Node, as JSON" %}
+{% code title="Any Data View | read a JSON text" %}
 ```strikeql
-event.action = "node.state"
-| eval input_kinds = to_json(spath(collector, "inputs[*].kind"))
-| stats latest(input_kinds) AS input_kinds by service.instance
+| makeresults
+| eval text = '{"service": {"name": "Spooler", "ports": [135, 445]}}'
+| eval doc = parse_json(text)
+| eval name = doc.service.name, second_port = spath(text, "service.ports[1]")
+| fields name, second_port
 ```
 {% endcode %}
 
-{% code title="Any Data View | read nested values from JSON text" %}
+{% code title="Metrics Data View | the kinds of sources of each Node, as JSON" %}
 ```strikeql
-*
-| makeresults
-| eval doc = parse_json("{\"service\": {\"name\": \"Spooler\", \"ports\": [135, 445]}}")
-| eval name = spath(doc, "service.name"), second_port = spath(doc, "/service/ports/1"), valid = isjson("{\"a\": 1}")
-| fields name, second_port, valid
+event.action = "node.state"
+| eval kinds = to_json(spath(collector, "inputs[*].kind"))
+| stats latest(kinds) AS kinds by service.instance
 ```
 {% endcode %}
 
 ## Next steps
 
-* [String functions](string.md)
+* [Fields](../fields.md)
 * [Multivalue functions](multivalue.md)
-* [Fields](../fields.md#document-field-paths)
+* [extract](../commands/extract.md), for pairs such as `user=ana`

@@ -1,42 +1,38 @@
 ---
-description: "Put rows in order by one or more columns, and choose where empty values go, with the StrikeQL sort command."
+description: "Put rows in order with the StrikeQL sort command."
 tags: [StrikeQL, Commands, sort]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # sort
 
-`sort` puts the rows in order by one or more keys. Each key has a direction, and you can choose where its empty values go.
+`sort` puts the rows in order.
 
 ## Syntax
 
 {% code title="Syntax | the sort command" %}
-```strikeql
-| sort [+|-]<field> [ASC|DESC] [NULLS_FIRST|NULLS_LAST] [, ...]
+```text
+| sort [-]<field> [ASC|DESC] [NULLS_FIRST|NULLS_LAST] [, ...]
 ```
 {% endcode %}
 
-## Arguments
+| You write | It means |
+| --- | --- |
+| `sort user.name` | From the smallest to the largest. `ASC` says the same |
+| `sort -count` | From the largest to the smallest. `count DESC` says the same |
+| `sort -count, user.name` | By the first field, and where it is the same by the second |
+| `sort bytes NULLS_FIRST` | Rows without a value first. Otherwise they come last, in both directions |
+| `sort -"dc(user.name)"` | A column with brackets or a space in its name stands in quotes |
 
-| Part | Default | What it does |
-| --- | --- | --- |
-| `<field>` | | A key to sort by. Separate keys with commas or spaces. A key listed twice is refused. |
-| `-` before the field, or `DESC` after it | Up | Sorts down, largest first. Use the sign or the word, not both. |
-| `+` before the field, or `ASC` after it | Up | Sorts up, smallest first |
-| `NULLS_FIRST`, `NULLS_LAST` | See below | Where empty values of this key go |
+## What it gives
 
-A word such as `DESC` before any field, or used twice for one key, is refused.
-
-## How rows are ordered
-
-* Numbers compare by value, times by moment, and text character by character.
-* Without `NULLS_FIRST` or `NULLS_LAST`, empty values come last when sorting up and first when sorting down.
-* Rows with equal keys keep the order they had.
+* Numbers stand by their worth, also when they are texts. Times and addresses stand in their own order, and texts by their letters without regard to capitals.
+* Rows that are the same keep the order they had.
 
 ## Examples
 
-{% code title="Windows Data View | the busiest channels first" %}
+{% code title="Windows Data View | the busiest logs first" %}
 ```strikeql
 *
 | stats count AS events by metadata.log_source
@@ -45,16 +41,18 @@ A word such as `DESC` before any field, or used twice for one key, is refused.
 ```
 {% endcode %}
 
-{% code title="Windows Data View | several keys, with empty values last" %}
+{% code title="Windows Data View | two fields" %}
 ```strikeql
 metadata.log_source = "Application"
 | stats count AS events by device.hostname, unmapped.EventData.AppName
-| sort device.hostname ASC, events DESC NULLS_LAST
+| sort device.hostname, -events
 ```
 {% endcode %}
+
+With a `head` behind it, `sort` needs little memory, however many rows there are.
 
 ## Next steps
 
 * [head and tail](head-and-tail.md)
-* [Data types](../data-types.md#null)
-* [dedup](dedup.md)
+* [top and rare](top-and-rare.md)
+* [stats](stats.md)

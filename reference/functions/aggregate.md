@@ -1,105 +1,89 @@
 ---
-description: "Summarize groups of rows in StrikeQL with count, sum, avg, percentiles, rate, latest, values and the other aggregate functions."
+description: "Count, sum up and measure many rows in StrikeQL with count, dc, sum, avg, percentiles, values, latest, rate and more."
 tags: [StrikeQL, Functions, Aggregate]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Aggregate functions
 
-Aggregate functions compute one value for each group in `stats`, `eventstats`, `streamstats`, `timechart` and `chart`, and inside `defagg`. The argument must be a field. To aggregate a calculation, compute it with `eval` first.
+These functions make one value out of many rows. They stand in `stats`, `eventstats`, `streamstats`, `timechart` and `chart`. In their brackets stands a field. To use a calculation, make a column with `eval` first.
 
-{% hint style="warning" %}
-The number aggregates (`sum`, `avg`, `min`, `max`, `range`, percentiles, variance, `rate`, `increase`) use only number values. A field that holds numbers as text, such as `metadata.event_code`, adds nothing. Convert it first: `eval event_number = tonumber(metadata.event_code)`.
+Rows without a value for the field are passed over. Texts that are numbers count as numbers, and a note says how many others were passed over.
+
+## Count
+
+| Function | What it gives |
+| --- | --- |
+| `count`, `c` | How many rows |
+| `count(field)` | In how many rows the field has a value |
+| `dc(field)`, `distinct_count` | How many different values. `Admin` and `admin` are two |
+| `estdc(field)`, `estcount`, `estdistinct_count` | The same, estimated, usually within 1 percent. It needs very little memory |
+
+## Sum and average
+
+| Function | What it gives |
+| --- | --- |
+| `sum(field)` | The sum |
+| `avg(field)`, `mean` | The average |
+| `min(field)`, `max(field)` | The smallest and the largest number or time |
+| `range(field)` | The largest less the smallest |
+| `median(field)` | The value in the middle |
+| `perc<N>(field)`, `p<N>`, `percentile<N>` | The value below which N percent lie, such as `perc95`. N is a whole number from 0 to 100 |
+| `estmedian(field)`, `estperc<N>(field)`, `estp<N>` | The same, estimated, at most 1 percent away from the true value |
+| `stdev(field)`, `stddev`, `var(field)`, `variance` | The standard deviation and the variance of a sample |
+| `stdevp(field)`, `stddevp`, `varp(field)` | The same for all values that there are |
+
+## Choose a value
+
+| Function | What it gives |
+| --- | --- |
+| `latest(field)`, `earliest(field)` | The value of the newest and of the oldest row that has one |
+| `first(field)`, `last(field)` | The value of the first and of the last row, in the order of the rows |
+| `mode(field)` | The most frequent value |
+| `values(field)` | Every different value, in order, as a list |
+| `list(field)` | Every value, in the order of the rows, as a list |
+
+{% hint style="info" %}
+`latest(user.name)` and `latest(src_endpoint.ip)` side by side can come from two rows, when the newest row has only one of the two. To get both from the same row, keep that row with `dedup`.
 {% endhint %}
-
-## Counting
-
-| Signature | Returns | What it does |
-| --- | --- | --- |
-| `count`, `count()` | int | The rows in the group. Also `c`. |
-| `count(field)` | int | The rows where the field has a value that is not null |
-| `dc(field)` | int | The exact number of different values that are not null. Values of different types count as different. Also `distinct_count`. |
-| `estdc(field)` | int | An estimate of the number of different values, with an error of about 0.8% and a fixed memory use. Also `estcount` and `estdistinct_count`. |
-
-## Sums and extremes
-
-| Signature | Returns | What it does |
-| --- | --- | --- |
-| `sum(field: number)` | number | The total. Whole numbers give an exact whole number. A total too large to keep exact is an error. |
-| `avg(field: number)` | number | The average. Also `mean`. |
-| `min(field: number)` | number | The smallest number |
-| `max(field: number)` | number | The largest number |
-| `range(field: number)` | number | `max` minus `min` |
-
-## Percentiles and spread
-
-| Signature | Returns | What it does |
-| --- | --- | --- |
-| `median(field: number)` | number | The exact middle value, the 50th percentile |
-| `perc<N>(field: number)` | number | The exact Nth percentile, with `N` from 0 to 100, such as `perc95` or `perc99.9`. Between two values it takes a point on the line between them. Also `p<N>` and `percentile<N>`. |
-| `estperc<N>(field: number)` | number | An estimate of the Nth percentile, with a fixed memory use |
-| `estmedian(field: number)` | number | An estimate of the median, with a fixed memory use |
-| `stdev(field: number)` | number | The sample standard deviation, which divides by the count minus 1. One value gives 0. Also `stddev`. |
-| `stdevp(field: number)` | number | The population standard deviation. Also `stddevp`. |
-| `var(field: number)` | number | The sample variance. Also `variance`. |
-| `varp(field: number)` | number | The population variance |
 
 ## Counters
 
-A counter is a number that only goes up, such as the records an Indexer has taken in since it started.
+A counter is a number that only grows, until the program that keeps it starts again.
 
-| Signature | Returns | What it does |
-| --- | --- | --- |
-| `rate(field: number)` | number | How much the counter grows per second over the time of the group. A drop counts as a restart of the counter. Null with fewer than two values or no time between them. |
-| `increase(field: number)` | number | How much the counter grew in total, with the same handling of restarts. Null with fewer than two values. |
-
-Counter values must not be negative, and each row needs a valid time.
-
-## Order and choice
-
-| Signature | Returns | What it does |
-| --- | --- | --- |
-| `first(field)` | any | The first value that is not null, in row order |
-| `last(field)` | any | The last value that is not null, in row order |
-| `earliest(field)` | any | The value from the row with the earliest time, `@timestamp` on Atlas Indexes |
-| `latest(field)` | any | The value from the row with the latest time |
-| `mode(field)` | any | The most frequent value. A tie always gives the same value. |
-
-## Lists of values
-
-| Signature | Returns | What it does |
-| --- | --- | --- |
-| `values(field)` | `array<any>` | The different values that are not null, sorted, as a multivalue |
-| `list(field)` | `array<any>` | Every value that is not null, in row order, repeats included |
+| Function | What it gives |
+| --- | --- |
+| `increase(field)` | By how much it grew, over every restart |
+| `rate(field)` | The same for each second |
 
 ## Examples
 
-{% code title="Windows Data View | error events per program, with hosts and last time" %}
+{% code title="Windows Data View | errors by provider" %}
 ```strikeql
 metadata.log_source = "Application" AND severity_id = 4
-| stats count AS errors, dc(device.hostname) AS host_count, latest(@timestamp) AS last_error, values(metadata.event_code) AS event_ids by metadata.log_provider
+| stats count AS errors, dc(device.hostname) AS hosts, latest(_time) AS last_error, values(metadata.event_code) AS event_ids by metadata.log_provider
 | sort -errors
 | head 10
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | CPU spread per Node" %}
+{% code title="Metrics Data View | the processor load of each Node" %}
 ```strikeql
 event.action = "node.load"
-| stats count, avg(host.cpu_percent) AS avg_cpu, median(host.cpu_percent) AS median_cpu, perc95(host.cpu_percent) AS p95_cpu, max(host.cpu_percent) AS max_cpu, stdev(host.cpu_percent) AS stdev_cpu by service.instance
+| stats avg(host.cpu_percent) AS average, median(host.cpu_percent) AS middle, perc95(host.cpu_percent) AS p95, max(host.cpu_percent) AS highest by service.instance
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | records each Indexer takes in per second" %}
+{% code title="Metrics Data View | records that each Indexer takes in" %}
 ```strikeql
 event.action = "indexer.load"
-| stats rate(ingest.records_total) AS records_per_second, increase(ingest.records_total) AS records by service.instance
+| stats rate(ingest.records_total) AS per_second, increase(ingest.records_total) AS records by service.instance
 ```
 {% endcode %}
 
 ## Next steps
 
 * [stats](../commands/stats.md)
-* [defagg](../commands/defagg.md)
 * [timechart](../commands/timechart.md)
+* [defagg](../commands/defagg.md), for a function of your own

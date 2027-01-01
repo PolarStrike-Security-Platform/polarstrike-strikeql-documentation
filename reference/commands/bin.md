@@ -1,59 +1,57 @@
 ---
-description: "Round numbers and times down to a step with the StrikeQL bin command, to group them before stats."
+description: "Put numbers or times into spans with the StrikeQL bin command, to group by them."
 tags: [StrikeQL, Commands, bin, bucket]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # bin
 
-`bin`, also written `bucket`, rounds a field down to a whole number of steps and writes the result to the same field or to a new one. Use it to group numbers or times before `stats`.
+`bin` puts a number or a time down to the beginning of its span, so that you can group by it. `bucket` is the same command.
 
 ## Syntax
 
 {% code title="Syntax | the bin command" %}
-```strikeql
-| bin <field> [span=<span>] [AS <output>]
+```text
+| bin <field> span=<span> [AS <name>]
 ```
 {% endcode %}
 
-## Arguments
+| Part | Needed | What it is |
+| --- | --- | --- |
+| `<field>` | Yes | A number or a time |
+| `span=` | Yes | How wide a span is. For a number, a number such as `span=100`. For a time, `30s`, `5m`, `1h`, `1d`, `1w`, `1mon`, `1q` or `1y` |
+| `AS <name>` | No | A column of its own for the result. Without it, the field itself is changed |
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `<field>` | Yes | | One number, time or duration field |
-| `span=` | No | `1` | The step: a number above 0, or a duration with `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w` |
-| `AS <output>` | No | The field itself | The column to write |
+## What it gives
 
-## How it works
-
-* A number becomes `floor(value / span) * span`.
-* A time becomes the start of its step, in UTC. Steps line up with whole spans counted from 1 January 1970.
-* A row whose value is not a number or a time is left as it is.
+* `bin size span=100` turns 340 into 300.
+* Spans of a day and longer begin at midnight, in the [time zone](../syntax/time-ranges.md#time-zone) of the query. Shorter spans are fixed lengths.
+* A value that is no number and no time stays as it is.
 
 ## Examples
 
-{% code title="Windows Data View | in how many 5-minute slots the start type of each service changed" %}
+{% code title="Windows Data View | in how many five-minute spans the start type of a service changed" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
-| bin @timestamp span=5m AS slot
-| stats count AS changes, dc(slot) AS active_slots by win_service.name
-| sort -active_slots
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = 7040
+| bin _time span=5m AS slot
+| stats count AS changes, dc(slot) AS spans by win_service.name
+| sort -spans
 | head 10
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | how often memory use falls in each 5 percent band" %}
+{% code title="Metrics Data View | how often the memory in use lies in each step of five percent" %}
 ```strikeql
 event.action = "node.load"
-| bin host.memory_percent span=5 AS memory_band
-| stats count by memory_band
-| sort memory_band
+| bin host.memory_percent span=5 AS memory
+| stats count by memory
+| sort memory
 ```
 {% endcode %}
 
 ## Next steps
 
-* [timechart](timechart.md)
+* [timechart](timechart.md), which puts rows into spans of time by itself
 * [stats](stats.md)
 * [Time ranges](../syntax/time-ranges.md)

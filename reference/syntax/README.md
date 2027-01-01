@@ -1,74 +1,76 @@
 ---
-description: "Understand the two parts of StrikeQL syntax, the filter and the expressions inside commands, and how operator precedence works in each."
+description: "Understand the two parts of a StrikeQL query, the filter and the commands behind it, what differs between them, and how operators bind."
 tags: [StrikeQL, Syntax, Reference]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Syntax
 
-A StrikeQL query is a filter followed by zero or more pipeline stages, each after a `|`. The two parts have slightly different rules:
+A StrikeQL query is a filter, followed by any number of commands. Each command stands behind a `|`.
 
-* The **filter** is the first stage. It selects records with `field:value` clauses, comparisons, ranges, lists, regular expressions, CIDR blocks and free text.
-* **Expressions** are used inside commands: in `eval`, `where`, the conditions of `transaction`, `sequence` and `foreach`, and in function arguments. They have arithmetic, typed values and function calls.
+* The **filter** picks the records. It holds words, and comparisons of a field with a value.
+* The **commands** work on what the filter found: they count, group, calculate, sort and join. What a command calculates is an [expression](expressions.md).
 
-{% code title="Windows Data View | a filter, then expressions" %}
+{% code title="Windows Data View | a filter, then three commands" %}
 ```strikeql
-metadata.log_source = "Application" AND metadata.event_code = "1000"
+metadata.log_source = "Application" AND metadata.event_code = 1000
 | eval program = lower(unmapped.EventData.AppName)
-| where program = "msedge.exe" OR program = "explorer.exe"
+| where program IN ("msedge.exe", "explorer.exe")
 | stats count AS crashes by device.hostname, program
 ```
 {% endcode %}
 
-## How the filter and expressions differ
+## Before the pipe and behind it
 
-| Aspect | Filter (first stage) | Expressions (`eval`, `where`, conditions) |
+A comparison means the same in both parts. Three things are read differently:
+
+| | In the filter | Behind a pipe |
 | --- | --- | --- |
-| Characters in a word without quotes | Letters, digits and `_ . - @ * ? % / \ +`, so IP addresses, CIDR blocks, paths and wildcard patterns are one word | Letters, digits and `_ . @` |
-| `+ - * / //` | Part of a word | Arithmetic |
-| Numbers | Words, compared by value when both sides are numbers | Typed whole or decimal numbers, including `1e3` |
-| Backslashes in `"..."` | JSON escapes only; any other is refused | `\"` and `\\` are decoded; every other backslash sequence is kept, so `\d` reaches a regular expression |
-| `/.../` | A regular expression after `=~` or `!~` | Division |
-| `:` `[ ]` `{ }` | Field match and ranges | Not allowed |
-| Boolean operators | `AND`, `OR`, `NOT`, `&&`, `\|\|`, `!` | `AND`, `OR`, `NOT` only |
-| Letter case in `=` | Ignored | Matters |
-| `*` and `?` in a quoted value | Wildcards, always | Ordinary characters |
-| Membership | `IN (...)`, `IN [ subsearch ]`, `IN lookup(...)` | The `in()` function |
+| A word without quotes | A text: `user.name = admin` | The name of a field. A text stands in quotes: `where user.name = "admin"` |
+| Two conditions side by side | Both must match, as with `AND` | `AND` is written |
+| `+` `-` `*` `/` | Signs inside a word: `web-01` | Arithmetic: `bytes - 1` |
 
-## Operator precedence
-
-Operators are listed from the loosest binding to the tightest. Parentheses override the order in both parts.
-
-| Level | Operators | Grouping |
-| --- | --- | --- |
-| 1 | `OR`, `\|\|` | Left to right |
-| 2 | `AND`, `&&`, two filter clauses side by side | Left to right |
-| 3 | `NOT`, `!` | Right to left |
-| 4 | `:`, `=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `=~`, `!~`, `IN`, `LIKE`, `STARTSWITH`, `ENDSWITH`, `CONTAINS`, `BETWEEN`, `[a TO b]` | One comparison at a time |
-| 5 | `+`, `-` (expressions) | Left to right |
-| 6 | `*`, `/`, `//` (expressions) | Left to right |
-| 7 | `-` before a value (expressions) | Right to left |
-| 8 | `_exists_:` (filter) | Right to left |
+Everything else is the same: the operators, capitals, wildcards, quotes, numbers, times and networks. [Operators](operators.md) names the three short forms that only the filter knows.
 
 {% hint style="info" %}
-`a:1 OR b:2 AND NOT c:3` means `a:1 OR (b:2 AND (NOT c:3))`. When in doubt, add parentheses: they cost nothing and make the query easier to read.
+Put texts in quotes in both parts. Then a condition can move from the filter into `where` without a change.
 {% endhint %}
+
+## How operators bind
+
+From the loosest to the tightest. Round brackets come before all of them.
+
+| Level | Operators |
+| --- | --- |
+| 1 | `OR` |
+| 2 | `AND`, and in the filter two conditions side by side |
+| 3 | `NOT` |
+| 4 | One comparison: `=` `!=` `<` `<=` `>` `>=` `:` `=~` `!~` `IN` `LIKE` `CONTAINS` `STARTSWITH` `ENDSWITH` `BETWEEN` |
+| 5 | `+` `-` (behind a pipe) |
+| 6 | `*` `/` `//` (behind a pipe) |
+| 7 | `-` in front of a value |
+
+`a = 1 OR b = 2 AND NOT c = 3` is `a = 1 OR (b = 2 AND (NOT c = 3))`. Brackets cost nothing and make a query easier to read.
+
+## Capitals
+
+`AND`, `OR` and `NOT` are written in capitals, and so is an `IN` without brackets behind it. Everything else can be written in any letters: commands, functions, options, and the names of fields, Indexes, lookup tables and macros. A search for a value does not look at capitals either. See [Values and quoting](values-and-quoting.md#capitals).
 
 ## Pages in this section
 
-| Page | Covers |
+| Page | What it covers |
 | --- | --- |
-| [Search](search.md) | Free text, `field:value`, exact matches and the match-all `*` |
-| [Operators](operators.md) | Every filter operator and what it matches |
-| [Boolean logic](boolean-logic.md) | `AND`, `OR`, `NOT`, grouping and records that lack a field |
-| [Values and quoting](values-and-quoting.md) | Values, quoted field names, backslashes, wildcards and letter case |
-| [Time ranges](time-ranges.md) | The time picker, `earliest=` and `latest=`, relative times and time fields |
-| [Sources](sources.md) | Data Views, Indexes and the `from` and `search` source head |
-| [Pipelines](pipelines.md) | Stages, subsearches and where each command may stand |
-| [Expressions](expressions.md) | `eval` and `where` expressions, types and missing values |
-| [Comments](comments.md) | Triple-backtick comments |
-| [Macros](macros.md) | Backtick macros |
+| [Search](search.md) | Free words, a word inside one field, whole values, every record |
+| [Operators](operators.md) | Every comparison, and what it finds |
+| [Boolean logic](boolean-logic.md) | `AND`, `OR`, `NOT`, brackets, and records that lack a field |
+| [Values and quoting](values-and-quoting.md) | Quotes, backslashes, wildcards, capitals, and names with spaces |
+| [Time ranges](time-ranges.md) | The time range control, ranges of a subsearch, relative times, time zones |
+| [Sources](sources.md) | Data Views, Indexes, `from` and `_index` |
+| [Pipelines](pipelines.md) | The pipe, subsearches, and which command stands where |
+| [Expressions](expressions.md) | Calculations, functions, and values that are missing |
+| [Comments](comments.md) | Notes inside a query |
+| [Macros](macros.md) | Saved parts of a query, called by their name |
 
 ## Next steps
 

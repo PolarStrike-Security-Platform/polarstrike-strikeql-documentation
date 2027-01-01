@@ -1,47 +1,30 @@
 ---
-description: "Run the same eval on every column whose name matches a pattern with the StrikeQL foreach command."
+description: "Do the same calculation for many columns with the StrikeQL foreach command."
 tags: [StrikeQL, Commands, foreach]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # foreach
 
-`foreach` runs one `eval` for each column whose name matches a pattern. In the `eval`, `<<FIELD>>` stands for the name of the column. Use it after `chart` or `timechart`, where the column names come from the data.
+`foreach` does one calculation for every column whose name fits. It is useful behind `timechart` and `chart`, where the names of the columns come from the data.
 
 ## Syntax
 
 {% code title="Syntax | the foreach command" %}
-```strikeql
-| foreach <pattern> [, <pattern> ...] [ eval <assignments that use <<FIELD>>> ]
+```text
+| foreach <field> [, <field> ...] [ eval <name> = <calculation> [, ...] ]
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<pattern>` | Yes, at least one | A column name, where `*` matches any characters. Separate patterns with commas or spaces. A pattern in single quotes is one exact column name. |
-| `[ eval ... ]` | Yes | The `eval` in square brackets. Nothing can follow the closing bracket. |
-
-## How it works
-
-* `<<FIELD>>` becomes the column name in single quotes, so names with spaces, dots or other characters work.
-* The `eval` is checked when you write the query. Anything other than `eval` is refused, so no other command can run once per column.
+* `<field>` names the columns, also with wildcards: `avg_*`, or `*` for all.
+* `<<FIELD>>` stands for the column, on both sides of the `=`. `eval kb_<<FIELD>> = <<FIELD>> / 1000` makes a column of its own for each one.
+* The square brackets belong to the command, and only `eval` can stand in them.
+* A column whose name begins with a digit stands in quotes: `foreach "2", "3"`.
 
 ## Examples
 
-{% code title="Windows Data View | the share of each level per channel, in percent" %}
-```strikeql
-metadata.log_source IN ("System", "Application")
-| chart count over metadata.log_source by severity_id
-| fillnull value=0
-| addtotals total
-| foreach 2, 3, 4 [ eval <<FIELD>> = round(100 * <<FIELD>> / total, 1) ]
-```
-{% endcode %}
-
-{% code title="Metrics Data View | round every average" %}
+{% code title="Metrics Data View | every average, rounded" %}
 ```strikeql
 event.action = "node.load"
 | stats avg(host.cpu_percent) AS avg_cpu, avg(host.memory_percent) AS avg_memory by service.instance
@@ -49,8 +32,18 @@ event.action = "node.load"
 ```
 {% endcode %}
 
+{% code title="Windows Data View | the share of each level in its log, in percent" %}
+```strikeql
+metadata.log_source IN ("System", "Application")
+| chart count over metadata.log_source by severity_id
+| fillnull value=0
+| addtotals total
+| foreach "2", "3", "4" [ eval <<FIELD>> = round(100 * <<FIELD>> / total, 1) ]
+```
+{% endcode %}
+
 ## Next steps
 
 * [eval](eval.md)
-* [timechart](timechart.md)
 * [addtotals](addtotals.md)
+* [chart](chart.md)

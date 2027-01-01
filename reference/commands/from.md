@@ -1,62 +1,54 @@
 ---
-description: "Name the Indexes and Data Views a StrikeQL query reads with from, or its other name search."
+description: "Name the Indexes of a query at its beginning with from, also written search."
 tags: [StrikeQL, Commands, from, search]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
-# from and search
+# from
 
-`from` names the Indexes a query reads, at the start of the first stage. `search` is another name for it and works the same way. `from` can only narrow what the Data View or the page already allows. It never widens it.
+`from` names the Indexes that a query reads. It stands at the beginning, in front of the filter. `search` means the same.
 
 ## Syntax
 
-{% code title="Syntax | the from and search commands" %}
-```strikeql
-from index=<name> [, index=<name> ...] [view=<name> ...] [earliest=<time>] [latest=<time>] [<filter>]
+{% code title="Syntax | from, in front of the filter" %}
+```text
+from index=<name>[, index=<name> ...] [view="<name>"] [<filter>]
 ```
 {% endcode %}
 
-## Arguments
+| Part | What it is |
+| --- | --- |
+| `index=` | One Index, by its exact name. It can stand several times |
+| `view=` | A Data View. Its Indexes are read |
+| `<filter>` | The [filter](../syntax/search.md) of the query. Without it, every record counts |
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `index=<name>` | No, can repeat | One Index by its exact name. The Index must be one the search is allowed to read, and the name cannot be a pattern. |
-| `view=<name>` | No, can repeat | A Data View by name. The Control Plane puts the Data View's Indexes in its place before the search runs. |
-| `earliest=`, `latest=` | No | The time range. See [Time ranges](../syntax/time-ranges.md). |
-| `<filter>` | No | The search terms of the first stage. Leaving it out reads every record. |
-
-Separate the selectors with spaces or commas. Each selector can appear once. The filter starts at the first word that is not an `index=` or `view=` selector.
-
-## Rules
-
-* `from` can only start a query or a subsearch. Anywhere else it is refused.
-* An Index outside what the search may read is refused with a message that names it.
+`from` keeps some of the Indexes that are chosen beside the query. It never adds one that your role may not read. See [Sources](../syntax/sources.md).
 
 ## Examples
 
-{% code title="Everything Data View | service events from the windows Index only" %}
+{% code title="Everything Data View | events of services, from one Index" %}
 ```strikeql
-from index=windows metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
+from index=windows metadata.log_source = "System" AND metadata.event_code IN (7036, 7040)
 | stats count by metadata.event_code
 ```
 {% endcode %}
 
-{% code title="Everything Data View | two Indexes with their own time range" %}
+{% code title="Everything Data View | two Indexes together" %}
 ```strikeql
-search index=metrics, index=audit earliest=now-24h *
-| stats count by _index, data_stream
+from index=metrics, index=audit *
+| stats count by _index, event.kind
 | sort -count
 ```
 {% endcode %}
 
-{% code title="Everything Data View | a from in a subsearch" %}
+{% code title="Everything Data View | another Index for a subsearch" %}
 ```strikeql
 from index=metrics event.action = "node.load"
-| stats count AS node_samples
+| stats count AS readings
 | appendcols [
     from index=audit *
-    | stats count AS audit_events
+    | stats count AS audit_records
   ]
 ```
 {% endcode %}
@@ -64,5 +56,5 @@ from index=metrics event.action = "node.load"
 ## Next steps
 
 * [Sources](../syntax/sources.md)
-* [Time ranges](../syntax/time-ranges.md)
+* [Search](../syntax/search.md)
 * [retrieve](retrieve.md)

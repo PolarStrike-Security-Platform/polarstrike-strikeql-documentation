@@ -1,59 +1,54 @@
 ---
-description: "List the most and least common values of a field, with counts and shares, with the StrikeQL top and rare commands."
+description: "Find the most and the least frequent values of a field with the StrikeQL top and rare commands."
 tags: [StrikeQL, Commands, top, rare]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # top and rare
 
-`top` returns the most common values of a field, and `rare` the least common, each with a count and a share. With `BY`, each group gets its own list.
+`top` gives the most frequent values of a field, and `rare` the least frequent ones, each with its count and its share.
 
 ## Syntax
 
 {% code title="Syntax | the top and rare commands" %}
-```strikeql
-| top [<limit>] <field> [BY <field> [, <field> ...]]
-| rare [<limit>] <field> [BY <field> [, <field> ...]]
+```text
+| top [<n>] <field> [BY <field> [, <field> ...]]
+| rare [<n>] <field> [BY <field> [, <field> ...]]
 ```
 {% endcode %}
 
-## Arguments
+`<n>` is how many values you get, 10 if you write none. With `BY` you get so many for each group.
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `<limit>` | No | `10` | How many rows for each group, at least 1 |
-| `<field>` | Yes | | The field to count |
-| `BY <fields>` | No | | The fields to group by |
+## What it gives
 
-## Output
+| Column | What it holds |
+| --- | --- |
+| The `BY` fields, then the field | The value |
+| `count` | How many rows have it |
+| `percent` | The share of all rows of the group, also of those without a value |
 
-The columns are the `BY` fields, the counted field, `count` and `percent`.
-
-* `count` is the number of rows with that value. Null and missing values are not counted.
-* `percent` is `count` divided by the rows in the group, times 100. Rows without the field still count in the group's total.
-* `top` puts the highest count first, and `rare` the lowest. Equal counts are ordered by value.
-* Values keep their type, so the text `"22"` and the number `22` are two values.
+Values that are equally frequent stand in the order of their values.
 
 ## Examples
 
-{% code title="Windows Data View | the ten most common System event IDs" %}
+{% code title="Windows Data View | the ten most frequent events of the System log" %}
 ```strikeql
 metadata.log_source = "System"
-| top 10 metadata.event_code
+| top metadata.event_code
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the rarest Application providers on each host" %}
+{% code title="Windows Data View | the five rarest providers on each host" %}
 ```strikeql
 metadata.log_source = "Application"
 | rare 5 metadata.log_provider by device.hostname
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the services whose start type changes most often" %}
+{% code title="Windows Data View | the services whose start type changes most" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = 7040
 | top 20 win_service.name
 ```
 {% endcode %}
@@ -61,5 +56,5 @@ metadata.log_source = "System" AND metadata.log_provider = "Service Control Mana
 ## Next steps
 
 * [stats](stats.md)
-* [chart](chart.md)
-* [Aggregate functions](../functions/aggregate.md)
+* [sort](sort.md)
+* [head and tail](head-and-tail.md)

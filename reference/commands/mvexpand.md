@@ -1,56 +1,47 @@
 ---
 description: "Make one row for each item of a list with the StrikeQL mvexpand command."
-tags: [StrikeQL, Commands, mvexpand, Multivalue]
+tags: [StrikeQL, Commands, mvexpand, Lists]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-15"
+updatedAt: "2027-01-01"
 ---
 
 # mvexpand
 
-`mvexpand` replaces each row with one row for each item of a list field. The other columns are copied onto every new row.
+`mvexpand` makes one row for each item of a list. The other columns are the same in each of these rows.
 
 ## Syntax
 
 {% code title="Syntax | the mvexpand command" %}
-```strikeql
+```text
 | mvexpand <field>
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<field>` | Yes | One list field |
-
-## How it works
-
-* A list, or a list stored as JSON text, gives one row for each item.
-* A single value passes through as one row.
-* A row whose list is empty is removed.
+* A row with a single value, or without the field, stays as it is.
+* A row with an empty list is gone.
 
 ## Examples
 
-{% code title="Metrics Data View | the Nodes that run each kind of input" %}
+{% code title="Metrics Data View | on how many Nodes each kind of source runs" %}
 ```strikeql
 event.action = "node.state"
-| eval input_kind = collector.inputs[*].kind
-| mvexpand input_kind
-| stats dc(service.instance) AS nodes by input_kind
+| eval kind = collector.inputs[*].kind
+| mvexpand kind
+| stats dc(service.instance) AS nodes by kind
 | sort -nodes
 ```
 {% endcode %}
 
-{% code title="Any Data View | one row for each port in a list" %}
+{% code title="Any Data View | one row for each port" %}
 ```strikeql
-*
 | makeresults
 | eval port = split("443,80,3389", ",")
 | mvexpand port
-| eval port_number = tonumber(port)
-| fields port, port_number
+| sort port
 ```
 {% endcode %}
+
+To count the items of a list, `stats count by field` needs no `mvexpand` when each row holds one value. `mvcount(field)` says how many items a list has.
 
 ## Next steps
 

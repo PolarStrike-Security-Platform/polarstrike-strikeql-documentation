@@ -1,50 +1,43 @@
 ---
-description: "Turn a wide table into rows of three with the StrikeQL untable command, or rows of three into a table with xyseries."
+description: "Turn a wide table into a long one with the StrikeQL untable command, and back with xyseries."
 tags: [StrikeQL, Commands, untable, xyseries]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # untable and xyseries
 
-`untable` turns a wide table into a long one: one row for each cell that has a value, as a row name, a column name and a value. `xyseries` does the opposite: it turns rows of three into a table. Each undoes the other.
+`untable` makes one row of each place in a wide table. `xyseries` does the opposite and makes a wide table from a long one.
 
 ## Syntax
 
 {% code title="Syntax | the untable and xyseries commands" %}
-```strikeql
-| untable <row field> <name field> <value field>
-| xyseries <row field> <column field> <value field>
+```text
+| untable <row> <name> <value>
+| xyseries <row> <column> <value>
 ```
 {% endcode %}
 
-## Arguments
-
-Both commands take exactly three field names. Any other number is refused.
-
 | Command | First | Second | Third |
 | --- | --- | --- | --- |
-| `untable` | A column that names each row, kept as it is | A new column that gets the old column names | A new column that gets the cell values |
-| `xyseries` | The column whose values become rows | The column whose values become column names | The column whose values fill the cells |
+| `untable` | The column that stays | The new column for the names of the other columns | The new column for their values |
+| `xyseries` | The column whose values become the rows | The column whose values become the columns | The column with the values |
 
-## How it works
-
-* `untable` skips empty cells, so a `timechart` with gaps turns into rows cleanly.
-* `xyseries` keeps the rows in the order it first meets them, and sorts the new columns by name. Two rows with the same row and column values are refused, so sum them up first.
-* `xyseries` makes at most 256 columns.
+* `untable` leaves out places without a value.
+* `xyseries` takes one value for each place. Two rows for the same place are refused: sum them up with `stats` first.
 
 ## Examples
 
-{% code title="Windows Data View | an hourly timechart per channel, as one row per hour and channel" %}
+{% code title="Windows Data View | a chart over time as one row per hour and log" %}
 ```strikeql
 metadata.log_source IN ("System", "Application", "Windows PowerShell")
 | timechart span=1h count by metadata.log_source
-| untable _time channel events
+| untable _time log events
 | where events > 0
 ```
 {% endcode %}
 
-{% code title="Windows Data View | a table of hosts by channel" %}
+{% code title="Windows Data View | hosts against logs" %}
 ```strikeql
 *
 | stats count AS events by device.hostname, metadata.log_source
@@ -54,6 +47,6 @@ metadata.log_source IN ("System", "Application", "Windows PowerShell")
 
 ## Next steps
 
-* [timechart](timechart.md)
-* [chart](chart.md)
+* [chart](chart.md), which makes the wide table in one step
 * [transpose](transpose.md)
+* [timechart](timechart.md)

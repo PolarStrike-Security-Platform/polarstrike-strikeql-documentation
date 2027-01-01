@@ -1,66 +1,57 @@
 ---
-description: "Replace the content of a lookup table with the result of a query, using the StrikeQL outputlookup command."
-tags: [StrikeQL, Commands, outputlookup, Writes]
+description: "Write the rows of a query into a lookup table with the StrikeQL outputlookup command."
+tags: [StrikeQL, Commands, outputlookup, Lookups, Writes]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # outputlookup
 
-`outputlookup` replaces the content of a lookup table with the rows of the result, in one step. The rows also pass through, so you still see the result. Use it to turn a hunt into a list that later queries read with `lookup` or `IN lookup(...)`.
+`outputlookup` writes the rows of a query into a lookup table. Later queries use the table with `lookup` or with `IN lookup("…")`. So the result of a hunt becomes a list for everybody.
 
 ## Syntax
 
 {% code title="Syntax | the outputlookup command" %}
-```strikeql
+```text
 | outputlookup <table> [key=<column>]
 ```
 {% endcode %}
 
-## Arguments
+| You write | What happens to the table |
+| --- | --- |
+| Without `key=` | Your rows take the place of the whole table |
+| With `key=` | Each of your rows takes the place of the row with the same value in this column, or is added. All other rows stay |
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<table>` | Yes | The table to write. The name can use letters, digits and `_`. |
-| `key=` | No | The column to use as the table's key. Can appear once, and must name a column. |
+It is the last command of a query. A table that does not exist yet is made.
 
-## Rules
+## Permission
 
-* A query can have one writing command, as its last stage. It cannot be in a subsearch, in a macro or with `explain`.
-* The Indexer Policy must have **Allow outputlookup to replace lookup tables** turned on. It is off by default.
-* You need the `indexes:manage` permission.
-* Before it runs, **Discover** asks you to confirm in **Run this terminal StrikeQL write?**. **Cancel** stops it.
-* The write happens once. If the connection drops and the Console tries again, it does not write twice.
+You need the permission **Manage Indexes**. Only a person who runs the query writes: the same text in a saved search, a schedule, a Detection Rule, a dashboard, a hunt, an export or a report is refused. A lookup table that a pack brought stays as the pack has it. Choose a name of your own.
 
 {% hint style="warning" %}
-`outputlookup` replaces the whole table, not just some rows. Every later query, Detection Rule and dashboard that uses the table sees the new content.
+Without `key=` the rows that the table held before are gone. Every later query, Detection Rule and dashboard that uses the table reads the rows you wrote.
 {% endhint %}
 
-## Who can do what
-
-| You want to | Permission |
-| --- | --- |
-| Run a query that ends in `outputlookup` | `indexes:manage` |
-| Change the Indexer Policy setting | `indexer_policies:manage` |
+The table is written in one step when the last row is there. A query that fails or that you stop changes nothing.
 
 ## Examples
 
-{% code title="Windows Data View | hosts with service start type changes, kept as a lookup" %}
+{% code title="Windows Data View | keep the hosts with changed services" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.event_code = 7040
 | stats count AS changes by device.hostname
-| outputlookup windows_hosts_with_service_changes key=device.hostname
+| outputlookup hosts_with_service_changes key=device.hostname
 ```
 {% endcode %}
 
-{% code title="Windows Data View | use the list in a later search" %}
+{% code title="Windows Data View | use the list" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND device.hostname IN lookup("windows_hosts_with_service_changes")
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND device.hostname IN lookup("hosts_with_service_changes")
 ```
 {% endcode %}
 
 ## Next steps
 
 * [lookup](lookup.md)
-* [collect](collect.md)
-* [Operators](../syntax/operators.md#membership-from-a-lookup)
+* [inputlookup](inputlookup.md)
+* [collect](collect.md), to keep records instead of a list

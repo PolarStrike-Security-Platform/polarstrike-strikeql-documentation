@@ -1,67 +1,70 @@
 ---
-description: "Write the result of a query into an Index with the StrikeQL collect command, for summaries that later queries read fast."
+description: "Keep the result of a query as records of an Index with the StrikeQL collect command, for summaries that later queries read fast."
 tags: [StrikeQL, Commands, collect, Writes]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # collect
 
-`collect` writes the rows of the result into an Index, the same way new events come in. Use it to keep a short summary, such as counts per hour, that later queries read faster than the raw events.
+`collect` writes the rows of a query into an Index, as records like any other. Use it to keep a short summary of many records, such as counts per hour, and to search that instead.
 
 ## Syntax
 
 {% code title="Syntax | the collect command" %}
-```strikeql
+```text
 | collect index=<name>
 ```
 {% endcode %}
 
-## Arguments
+`index=` names an Index of Atlas that takes new records. It is the last command of a query.
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `index=` | Yes | The one option: the Index to write. The name can be in quotes. |
+## Permission
 
-## Rules
+You need the permission **Manage Indexes**. Only a person who runs the query writes: the same text in a saved search, a schedule, a Detection Rule, a dashboard, a hunt, an export or a report is refused.
 
-* The Indexer Policy must have **Allow collect to write query results** turned on. It is off by default.
-* You need the `indexes:manage` permission.
-* A query can have one writing command, as its last stage. It cannot be in a subsearch, in a macro or with `explain`.
-* Before it runs, **Discover** asks you to confirm in **Run this terminal StrikeQL write?**. **Cancel** stops it.
-* The write happens once. If the connection drops and the Console tries again, it does not write twice.
+## What it writes
+
+* One record for each row, with its columns as fields.
+* `_time` and `_raw` go along. A row without a time gets the time of the run.
+* The records are written when the last row is there. A query that fails or that you stop writes nothing.
+* When the connection breaks and the Console asks again, nothing is written twice.
 
 {% hint style="warning" %}
-Every run writes its rows into the Index again. A scheduled query that ends in `collect` adds one set of summary rows each time it runs.
+Running the query a second time is a run of its own and writes its rows again. Choose a time range that does not overlap with the one before.
 {% endhint %}
-
-## Who can do what
-
-| You want to | Permission |
-| --- | --- |
-| Run a query that ends in `collect` | `indexes:manage` |
-| Change the Indexer Policy setting | `indexer_policies:manage` |
 
 ## Examples
 
-{% code title="Windows Data View | an hourly summary of service changes" %}
+Choose a whole day as the time range, then keep a short table of it:
+
+{% code title="Windows Data View | a summary of changes to services, per hour" %}
 ```strikeql
-earliest=now-1h/h latest=now/h metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
-| stats count AS service_events by device.hostname, metadata.event_code
+metadata.log_source = "System" AND metadata.event_code IN (7036, 7040)
+| bin _time span=1h
+| stats count AS service_events by _time, device.hostname, metadata.event_code
 | collect index=service_summary
 ```
 {% endcode %}
 
-{% code title="Everything Data View | read the summary back" %}
+{% code title="Everything Data View | search the summary" %}
 ```strikeql
-_index = "service_summary" AND _exists_:service_events
+from index=service_summary *
 | stats sum(service_events) AS service_events by device.hostname
 | sort -service_events
 ```
 {% endcode %}
 
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| A message that a search only reads here | The place, such as a dashboard, never writes | Run the query in **Discover** |
+| A message about the permission | Your role lacks **Manage Indexes** | Ask an administrator |
+| A message that `collect` stands last | A command follows it | Move it to the end |
+
 ## Next steps
 
 * [outputlookup](outputlookup.md)
 * [stats](stats.md)
-* [Limits](../limits.md)
+* [Manage Indexes](/docs/atlas/data-management/indexes.md)

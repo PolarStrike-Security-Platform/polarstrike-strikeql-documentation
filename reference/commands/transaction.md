@@ -1,62 +1,61 @@
 ---
-description: "Group related events into sessions with the StrikeQL transaction command."
-tags: [StrikeQL, Commands, transaction]
+description: "Put events that belong together into one row, such as a session or a burst, with the StrikeQL transaction command."
+tags: [StrikeQL, Commands, transaction, Correlation]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # transaction
 
-`transaction` puts the rows in time order and groups the events that share the `BY` key into sessions. A session grows while the next event comes within `maxpause` of the one before, and within `maxspan` of the first one.
+`transaction` puts events that belong together into one row: a session from its beginning to its end, or a burst of events close to each other.
 
 ## Syntax
 
 {% code title="Syntax | the transaction command" %}
-```strikeql
-| transaction BY <field> [, <field> ...] [maxspan=<span>] [maxpause=<span>] [startswith=[<condition>]] [endswith=[<condition>]]
+```text
+| transaction BY <field> [, <field> ...] [maxspan=<length>] [maxpause=<length>]
+    [startswith=[<condition>]] [endswith=[<condition>]]
 ```
 {% endcode %}
 
-## Arguments
+Square brackets around a condition belong to the command.
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `BY <fields>` | Yes, first | | The key fields. `BY` must come before every other option. |
-| `maxspan=` | No | `0`, no limit | The longest a session can last from first to last event, such as `30m` |
-| `maxpause=` | No | `0`, no limit | The longest gap between two events in a row |
-| `startswith=[...]` | No | | A condition in square brackets. Only an event that matches it opens a session. Events of the key before it are left out. |
-| `endswith=[...]` | No | | A condition in square brackets. An event that matches it closes its session, and is part of it. |
-
-Each option can appear once. Spans use `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`, or a number of seconds.
-
-## Output
-
-One row for each session, in the order the sessions started, with only these columns:
-
-| Column | Value |
+| Part | What it is |
 | --- | --- |
-| The `BY` fields | The key of the session |
-| `_time` | When the session started, in UTC |
-| `duration` | Seconds from the first event to the last |
-| `eventcount` | How many events the session has |
+| `BY` | The fields that the events of one group share |
+| `maxspan=` | The longest time from the first event to the last, such as `8h` |
+| `maxpause=` | The longest time between two events |
+| `startswith=` | Only an event that fits this condition begins a group. Events before it are left out |
+| `endswith=` | An event that fits this condition is the last one of its group |
 
-Every row needs a valid time.
+Without `maxspan=` and `maxpause=` there is no limit in time. The conditions are written as in [where](where.md), so texts stand in quotes.
+
+## What it gives
+
+One row for each group, the oldest first:
+
+| Column | What it holds |
+| --- | --- |
+| The `BY` fields | Who or where |
+| `_time` | When the first event happened |
+| `duration` | The seconds from the first event to the last |
+| `eventcount` | How many events it has |
 
 ## Examples
 
-{% code title="Windows Data View | PowerShell engine sessions per host, from start to stop" %}
+{% code title="Windows Data View | how long PowerShell ran, per host" %}
 ```strikeql
-metadata.log_source = "Windows PowerShell" AND metadata.event_code IN ("400", "403")
-| transaction BY device.hostname maxspan=8h startswith=[metadata.event_code = "400"] endswith=[metadata.event_code = "403"]
-| eval session_length = tostring(duration, "duration")
+metadata.log_source = "Windows PowerShell" AND metadata.event_code IN (400, 403)
+| transaction BY device.hostname maxspan=8h startswith=[metadata.event_code = 400] endswith=[metadata.event_code = 403]
+| eval length = tostring(duration, "duration")
 | sort -duration
-| fields _time, device.hostname, eventcount, session_length
+| fields _time, device.hostname, eventcount, length
 ```
 {% endcode %}
 
-{% code title="Windows Data View | bursts of service changes with less than a minute between them" %}
+{% code title="Windows Data View | ten or more changes to services, with less than a minute between them" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
+metadata.log_source = "System" AND metadata.event_code IN (7036, 7040)
 | transaction BY device.hostname maxpause=1m
 | where eventcount >= 10
 | sort -eventcount
@@ -65,6 +64,6 @@ metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
 
 ## Next steps
 
-* [sequence](sequence.md)
+* [sequence](sequence.md), for events in an order that you write
+* [stats](stats.md), which is enough when time does not matter
 * [streamstats](streamstats.md)
-* [Write Detection Rule and hunting queries](../../guides/detections-and-hunting.md)

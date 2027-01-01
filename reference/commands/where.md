@@ -1,38 +1,38 @@
 ---
-description: "Keep only the rows where a condition is true with the StrikeQL where command."
+description: "Keep the rows that fit a condition with the StrikeQL where command."
 tags: [StrikeQL, Commands, where]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # where
 
-`where` works out a condition for each row and keeps the rows where it is true. Unlike the search terms of the first stage, it can compare two columns, call functions and test values that earlier stages computed.
+`where` keeps the rows for which a condition is true. It stands behind a pipe, so it can use calculated columns, functions, and the result of `stats`.
 
 ## Syntax
 
 {% code title="Syntax | the where command" %}
-```strikeql
+```text
 | where <condition>
 ```
 {% endcode %}
 
-## Arguments
+The condition uses every [operator](../syntax/operators.md), `AND`, `OR`, `NOT` and [functions](../functions/README.md).
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<condition>` | Yes | An [expression](../syntax/expressions.md) that gives true or false. A condition of another type is refused. |
+{% hint style="warning" %}
+A text stands in quotes: `where status = "failure"`. Without quotes, `failure` is the name of a field.
+{% endhint %}
 
-## How it works
+## What it gives
 
-* A row stays only when the condition is true. False and null both drop the row.
-* `where` uses expressions: `AND`, `OR`, `NOT`, `=`, `!=`, `<`, `>` and functions. The search operators `:`, `IN (...)`, `LIKE` and `=~` do not work here. Use `in()`, `like()` and `match()` instead.
-* An expression compares types exactly. A text field such as `metadata.event_code` equals `"7040"`, not `7040`. See [Expressions](../syntax/expressions.md#comparison).
-* Filter as much as you can in the first stage. The Indexers use the first stage to skip data before they read any row, while `where` runs on rows already read.
+* Rows whose condition is true stay. Rows whose condition is false, or has no result because a value is missing, go.
+* A comparison with a written text does not look at capitals. Two fields are compared with their capitals.
+
+Conditions that need no calculation belong into the filter, in front of the first `|`. Fewer records are read then, and the answer comes sooner.
 
 ## Examples
 
-{% code title="Windows Data View | channels with more than 1,000 events" %}
+{% code title="Windows Data View | logs with more than a thousand events" %}
 ```strikeql
 *
 | stats count AS events, dc(metadata.event_code) AS event_ids by metadata.log_source
@@ -41,24 +41,25 @@ updatedAt: "2026-12-18"
 ```
 {% endcode %}
 
-{% code title="Windows Data View | Application errors without a program name" %}
+{% code title="Windows Data View | script blocks that call the network" %}
 ```strikeql
-metadata.log_source = "Application" AND severity_id = 4
-| where isnull(unmapped.EventData.AppName) AND metadata.event_code != "1000"
-| stats count by metadata.log_provider, metadata.event_code
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = 4104
+| where script.script_content CONTAINS "Invoke-WebRequest" OR script.script_content =~ /new-object\s+net\./
+| fields _time, device.hostname, script.script_content
 ```
 {% endcode %}
 
-{% code title="Windows Data View | script blocks that match a list of patterns" %}
+{% code title="Windows Data View | sign-ins at night" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-| where like(script.script_content, "%Get-%") OR match(script.script_content, "(?i)invoke-|new-object")
-| fields @timestamp, device.hostname, script.script_content
+metadata.log_source = "Security" AND metadata.event_code = 4624
+| eval hour = tonumber(strftime(_time, "%H"))
+| where hour < 6 OR hour >= 22
+| stats count by user.name, device.hostname
 ```
 {% endcode %}
 
 ## Next steps
 
+* [Operators](../syntax/operators.md)
 * [Expressions](../syntax/expressions.md)
 * [eval](eval.md)
-* [Conditional functions](../functions/conditional.md)

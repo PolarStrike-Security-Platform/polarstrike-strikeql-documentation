@@ -1,77 +1,69 @@
 ---
-description: "See where each technology of the platform uses StrikeQL, which Indexes it reads, and what stays the same everywhere."
+description: "See where Atlas, Forecast and Polaris use StrikeQL, which data each of them reads, and what stays the same everywhere."
 tags: [StrikeQL, Technologies, Atlas, Forecast, Polaris]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-24"
+updatedAt: "2027-01-01"
 ---
 
 # StrikeQL across technologies
 
-Every technology that reads Indexer data uses the same StrikeQL rules, so a query means the same thing everywhere. What differs is where you write it, whether the editor takes a whole pipeline or a filter only, and which Indexes and fields it reads.
+A StrikeQL query means the same in every technology of the platform. What differs is where you write it, and which data it reads.
 
-Whichever technology sends a query, the Control Plane checks it with the same rules, the Indexers run it on the Indexes that technology reads, and the page shows the result as records, a table, a chart, an alert or evidence.
-
-## Summary
-
-| Technology | How it uses StrikeQL | Indexes it reads | What you can write |
-| --- | --- | --- | --- |
-| Atlas | You write queries in **Discover**, saved searches, dashboards, Detection Rules, reports and baselines, and filters in some settings | `internal`, `metrics`, `audit` and every pack Index, such as `windows` | Whole pipelines, or a filter only in some settings |
-| Forecast | You write collection and graph queries, and Forecast writes Detection Rule queries from indicators | Its own Indexes. Its Detection Rules run on Atlas Indexes. | Filters and pipelines |
-| Polaris | Investigation steps search Atlas data and keep the query they ran | Atlas Indexes | Pipelines |
-| Platform knowledge bases | Knowledge base search runs `retrieve` queries | The knowledge base's own Index | `retrieve` |
+| Technology | What you do with StrikeQL | What it reads |
+| --- | --- | --- |
+| Atlas | Search, build dashboards, write Detection Rules, make reports | `internal`, `metrics`, `audit`, and the Indexes of your packs and of your own |
+| Forecast | Search intelligence, collect it, and write Detection Rules for Atlas from indicators | Its own Indexes. The rules read those of Atlas |
+| Polaris | Nothing by hand. An investigation writes its queries and shows them to you | The Indexes of Atlas |
 
 ## Atlas
 
-Atlas is where you write most StrikeQL. Its Indexes have `@timestamp` as the time field, and the record fields in [Fields](reference/fields.md).
-
-| Where | What you write | Permission |
+| Where | What it takes | Permission |
 | --- | --- | --- |
-| **Discover** | A whole pipeline on the Data View you pick | `discover:read` |
-| Saved searches | **StrikeQL query**, and an optional **Scope filter** | `logs:read`, `logs:saved_searches:manage` to edit |
-| Dashboards | A pipeline for each panel | `dashboards:read`, `dashboards:manage` to edit |
-| Detection Rules | The rule query. A pack rule reads the Index the pack was installed with. | `detection_rules:read`, `detection_rules:manage` to edit |
-| Reports | Pipelines in scheduled reports | `reports:read` |
-| Baselines | **StrikeQL filter**, a filter only | `baselines:read` |
+| **Discover** | A whole query | `discover:read` |
+| Saved searches | A whole query, and a **Scope filter** if you want one | `logs:read`, and `logs:saved_searches:manage` to change them |
+| Dashboards | A filter in the builder, a whole query in a StrikeQL panel | `dashboards:read`, and `dashboards:manage` to change them |
+| Detection Rules | A whole query in the type **Query**, a filter in the others | `detection_rules:read`, and `detection_rules:manage` to change them |
+| Reports | The queries of a dashboard or of saved searches | `reports:read` |
+| Baselines | A filter | `baselines:read` |
 
-Packs normalize their events to OCSF 1.10 when the events arrive, so a field reads the same for every technology, such as `device.hostname` and `actor.user.name`. What an event holds beyond OCSF stays under `unmapped`, as the source wrote it, such as `unmapped.EventData.param2` from the Windows pack. The macros and lookup tables of the packs, such as `windows_sysmon` and `windows_security_ingest_rule_exceptions`, work in every Atlas query.
+Packs bring the events of many makers into the same fields when they arrive, after the Open Cybersecurity Schema Framework (OCSF). So `device.hostname` is the host and `actor.user.name` is the person, whatever wrote the event. What only one maker has stands below `unmapped`, such as `unmapped.EventData.param2`.
 
-{% code title="Windows Data View | the query of the Windows pack rule for a stopped or disabled security service" %}
+Packs also bring [macros](reference/syntax/macros.md) and lookup tables, which work in every query of Atlas. This is the idea of a rule from the Windows pack:
+
+{% code title="Windows Data View | security services that were stopped or disabled" %}
 ```strikeql
-(((metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7036") AND unmapped.EventData.param2 = "stopped" AND win_service.name IN ("*Defender*", "Windows Event Log", "*Firewall*", "Sysmon*", "Security Center", "Windows Security Service", "Microsoft Defender for Endpoint Service")) OR ((metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040") AND win_service.service_start_type = "disabled" AND (win_service.name IN ("*Defender*", "Windows Event Log", "*Firewall*", "Sysmon*", "Security Center", "Windows Security Service", "Microsoft Defender for Endpoint Service") OR unmapped.EventData.param4 IN ("WinDefend", "WdNisSvc", "Sense", "EventLog", "mpssvc", "Sysmon", "Sysmon64", "wscsvc", "SecurityHealthService"))))
+metadata.log_provider = "Service Control Manager"
+  AND win_service.name IN ("*Defender*", "*Firewall*", "Sysmon*", "Windows Event Log", "Security Center")
+  AND ((metadata.event_code = 7036 AND unmapped.EventData.param2 = "stopped")
+    OR (metadata.event_code = 7040 AND win_service.service_start_type = "disabled"))
 ```
 {% endcode %}
 
 ## Forecast
 
-Forecast keeps intelligence in its own Indexes. StrikeQL appears in three places:
-
-* **Collection sources**: the **StrikeQL query** field of a collection source sets what it gathers.
-* **Investigations**: the investigation canvas has a **Graph query** editor.
-* **Indicators to Detection Rules**: from the published indicators you pick, Forecast writes a StrikeQL query and shows it in a StrikeQL editor before it creates the Detection Rule in Atlas. Each indicator becomes `field: "value"` terms on the fields of its type, joined with `OR`. A domain also matches its subdomains with `*.domain`.
-
-{% hint style="warning" %}
-In any quoted StrikeQL value, `*` and `?` are always wildcards, and they cannot be escaped. Forecast relies on this to match subdomains. An indicator value that itself contains `*` or `?` matches as a pattern.
-{% endhint %}
+* **Discover** in Forecast searches all intelligence records. See [Search intelligence](/docs/forecast/intelligence/search.md).
+* **Collection sources** have a **StrikeQL query** that says what they gather.
+* **Watch in SIEM** writes a query from the indicators you choose, shows it to you, and makes a Detection Rule of it in Atlas. A domain is looked for with everything below it.
 
 See [Hunt for threat intelligence indicators in Atlas](guides/hunt-forecast-indicators.md).
 
 ## Polaris
 
-A Polaris investigation can search Atlas data. Each search step keeps the StrikeQL it ran and its result, so you can run the same query again in Atlas **Discover**. The fields and Indexes are those of the Atlas tenant the investigation reads.
+An investigation of Polaris searches the data of Atlas. Each step keeps the query that it ran and what came back. Copy it into **Discover** to run it yourself, or to go on from there.
 
-## Platform knowledge bases
+## One query, one technology
 
-Knowledge base search turns the question into a vector and sends a `retrieve` query to the knowledge base's Index, narrowed with `filter=` to that knowledge base. See [retrieve](reference/commands/retrieve.md).
+A query reads the Indexes of one technology. When you ask for those of two in one query, a message names them, and you ask one query for each. See [Sources](reference/syntax/sources.md#indexes-of-other-technologies).
 
 ## What stays the same
 
-* The same language rules and the same language version in every technology.
-* The same checks, limits and messages. See [Limits](reference/limits.md).
-* Your role's limits on Indexes, records and fields apply in every technology, inside subsearches too.
+* The commands, the functions and the messages.
+* Your roles. What you may not read is in no answer, also not through a search in `[ ]`.
+* The [limits](reference/limits.md).
 
 ## Next steps
 
 * [Sources](reference/syntax/sources.md)
 * [Fields](reference/fields.md)
 * [Discover](/docs/atlas/analytics/discover.md)
-* [Detection Rules](/docs/atlas/security/detection-rules.md)
+* [Create a Detection Rule](/docs/atlas/security/detection-rules.md)

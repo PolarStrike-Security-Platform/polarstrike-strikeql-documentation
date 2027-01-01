@@ -1,33 +1,39 @@
 ---
-description: "Add notes to StrikeQL queries with triple-backtick comments, and know how comments behave."
+description: "Write notes inside a StrikeQL query, between three backticks."
 tags: [StrikeQL, Syntax, Comments]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Comments
 
-A comment starts with three backticks and ends at the next three backticks. It can stand anywhere in a query, span several lines and sit between stages. Use comments to explain a saved search or a Detection Rule to the next reader.
+A comment stands between three backticks and three backticks. It can stand between any two words of a query, and it can go over several lines. Use it to tell the next reader of a saved search or a Detection Rule why a condition is there.
 
 {% code title="Windows Data View | a query with comments" %}
 ````strikeql
-``` Application crashes in the time range, one row per program ```
-metadata.log_source = "Application" AND metadata.event_code = "1000"
-| stats count AS crashes by unmapped.EventData.AppName ``` count per program ```
+``` Programs that crash, one row for each ```
+metadata.log_source = "Application" AND metadata.event_code = 1000
+| stats count AS crashes by unmapped.EventData.AppName ``` one row per program ```
 | sort -crashes
 ````
 {% endcode %}
 
-## Rules
+* A comment changes nothing in the query. It counts as a space.
+* Inside quotes, three backticks are part of the text.
+* A comment without an end is refused, and the message marks where it began.
+* One backtick calls a [macro](macros.md).
 
-* A comment is ignored as if it were spaces of the same length, and its line breaks are kept. Positions in the editor's messages therefore still point at your own text.
-* Comments are removed before macros are expanded.
-* Three backticks inside a double-quoted value, a quoted field name or a regular expression are part of that value, not a comment.
-* A comment without its closing three backticks is refused with "unterminated block comment".
-* A single backtick is not a comment. It marks a macro. See [Macros](macros.md).
+To try a query without one of its commands, put the line into a comment:
+
+{% code title="Windows Data View | the last command is switched off" %}
+````strikeql
+metadata.log_source = "System" AND severity_id IN (4, 5)
+| stats count by metadata.log_provider
+``` | where count > 10 ```
+````
+{% endcode %}
 
 ## Next steps
 
 * [Macros](macros.md)
 * [Pipelines](pipelines.md)
-* [Error codes](../error-codes.md)

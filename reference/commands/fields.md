@@ -1,55 +1,50 @@
 ---
-description: "Keep or remove columns, and set their order, with the StrikeQL fields command, also written table."
+description: "Keep or remove columns, and put them in order, with the StrikeQL fields command."
 tags: [StrikeQL, Commands, fields, table]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
-# fields and table
+# fields
 
-`fields`, also written `table`, keeps only the columns you list, in the order you list them. With `-` first, it removes the columns you list and keeps the rest.
+`fields` keeps the columns that you name, in this order. With a `-` in front it removes them and keeps the others. `table` is the same command.
 
 ## Syntax
 
-{% code title="Syntax | the fields and table commands" %}
-```strikeql
-| fields [+] <field> [, <field> ...]
+{% code title="Syntax | the fields command" %}
+```text
+| fields <field> [, <field> ...]
 | fields - <field> [, <field> ...]
 ```
 {% endcode %}
 
-## Arguments
+* A name can hold wildcards: `fields device.*, metadata.event_code`.
+* A name with a space stands in quotes: `fields "Failed sign-ins"`.
+* A column that no row has is empty, and a note says so.
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `+` | No | Keeps the listed columns. The same as no sign. |
-| `-` | No | Removes the listed columns |
-| `<field>` | Yes, at least one | Columns, separated by commas or spaces. A name listed twice is refused. |
-
-## How it works
-
-A column you list stays in the result even when no row has it. Its cells are then empty.
+Name the fields you need early in a long pipeline. Only those are read then.
 
 ## Examples
 
-{% code title="Windows Data View | the newest update events in a short table" %}
+{% code title="Windows Data View | the newest updates in a short table" %}
 ```strikeql
 metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-WindowsUpdateClient"
-| fields @timestamp, device.hostname, metadata.event_code, unmapped.EventData.updateTitle
-| sort -@timestamp
+| fields _time, device.hostname, metadata.event_code, unmapped.EventData.updateTitle
+| sort -_time
 | head 20
 ```
 {% endcode %}
 
-{% code title="Windows Data View | drop the raw event" %}
+{% code title="Windows Data View | everything but the original event" %}
 ```strikeql
 metadata.log_source = "Windows PowerShell"
-| table - raw_data
+| fields - raw_data
+| head 100
 ```
 {% endcode %}
 
 ## Next steps
 
 * [rename](rename.md)
-* [sort](sort.md)
-* [eval](eval.md)
+* [fieldnames](fieldnames.md)
+* [Fields](../fields.md)

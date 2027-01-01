@@ -1,55 +1,49 @@
 ---
-description: "Keep the rows where a field matches, or does not match, a regular expression with the StrikeQL regex command."
+description: "Keep the rows whose field fits a regular expression with the StrikeQL regex command."
 tags: [StrikeQL, Commands, regex]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # regex
 
-`regex` keeps the rows where a field matches a regular expression. With `!=`, it keeps the rows that do not match. Use it on columns that earlier stages made. In the first stage, `field =~ /pattern/` does the same job faster.
+`regex` keeps the rows in which a field fits a regular expression. With `!=` it keeps those in which it does not.
 
 ## Syntax
 
 {% code title="Syntax | the regex command" %}
-```strikeql
-| regex <field>=/<pattern>/[flags]
-| regex <field>!=/<pattern>/[flags]
+```text
+| regex <field> = /<pattern>/
+| regex <field> != /<pattern>/
 ```
 {% endcode %}
 
-## Arguments
+The pattern is found anywhere in the value, and capitals do not matter. See [Regular expressions](../syntax/operators.md#regular-expressions) for what it can hold.
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<field>` | Yes | The field to test |
-| `/<pattern>/` | Yes | The regular expression. Write `\/` for a slash. You can also leave out the slashes. |
-| flags | No | `i` ignores letter case, `m` makes `^` and `$` match at each line, `s` lets `.` match a line break. Each can appear once. Any other flag is refused. |
-
-An invalid pattern is refused. Letter case matters unless you add `i`. Between the slashes, the pattern goes to the regular expression as written, so `\\` matches one backslash.
+`where <field> =~ /<pattern>/` does the same, and can be combined with other conditions. In the filter, `<field> =~ /<pattern>/` is faster still, because fewer records are read.
 
 ## Examples
 
-{% code title="Windows Data View | program names from firewall events, for programs under Program Files" %}
+{% code title="Windows Data View | the names of programs under Program Files" %}
 ```strikeql
 metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-| eval program = lower(replace(unmapped.EventData.ApplicationPath, "^.*\\\\", ""))
-| regex unmapped.EventData.ApplicationPath=/^C:\\Program Files/i
+| regex unmapped.EventData.ApplicationPath = /^C:\\Program Files/
+| eval program = lower(replace(unmapped.EventData.ApplicationPath, /^.*\\/, ""))
 | stats count by program
 ```
 {% endcode %}
 
-{% code title="Windows Data View | System providers other than the kernel ones" %}
+{% code title="Windows Data View | providers outside the kernel" %}
 ```strikeql
 metadata.log_source = "System"
 | stats count by metadata.log_provider
-| regex metadata.log_provider!=/^Microsoft-Windows-Kernel-/
+| regex metadata.log_provider != /^Microsoft-Windows-Kernel-/
 | sort -count
 ```
 {% endcode %}
 
 ## Next steps
 
-* [rex](rex.md)
-* [Operators](../syntax/operators.md#regular-expressions)
 * [where](where.md)
+* [rex](rex.md), to take a part of the text out
+* [Operators](../syntax/operators.md#regular-expressions)

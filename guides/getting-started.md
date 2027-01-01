@@ -1,20 +1,20 @@
 ---
-description: "Run your first StrikeQL searches in Atlas Discover: pick the data, filter records, then count and chart them with a pipeline."
+description: "Run your first StrikeQL queries in Atlas Discover: find records, narrow them, then count and chart them with a pipeline."
 tags: [StrikeQL, Quickstart, Discover]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Quickstart
 
-In this quickstart you search Windows System events in Atlas **Discover**, narrow the search with fields of the Windows pack, and add pipeline stages that count and chart changes to how Windows services start.
+In ten minutes you search Windows events in Atlas **Discover**, narrow the search, and count and chart what you found.
 
 ## Before you begin
 
-* You can open **Discover** and have the `discover:read` permission.
-* The Windows pack sends Windows events to the `windows` Index, so the **Windows** Data View has data.
+* You can open **Discover** and have the permission `discover:read`.
+* The Windows pack sends events, so the **Windows** Data View has data.
 
-[Before you begin](../before-you-begin.md) shows how to check both.
+[Before you begin](../before-you-begin.md) shows how to check both. With other data, take its Data View and its fields.
 
 ## Run a search
 
@@ -22,15 +22,15 @@ In this quickstart you search Windows System events in Atlas **Discover**, narro
 
 1. **Data view**: in Atlas, go to **Discover** and pick **Windows**.
 2. **Search query**: type `metadata.log_source = "System"`.
-3. **Time range**: pick **Last 7 days**. **Discover** sends the time range with the search, so you do not write it in the query.
-4. **Search** runs the search. It turns on once the query has been checked.
-5. **Documents** lists the matching records, newest first, with their number. Select a record to see all its fields.
+3. **Time range**: pick **Last 7 days**. The range is set here and not in the query.
+4. **Search** runs the query.
+5. **Documents** lists the records, the newest first. Select one to see all its fields.
 
-`metadata.log_source` is a field of the event: the Windows pack writes the name of the Windows log into it. `=` compares the whole value and ignores letter case.
+`metadata.log_source` is a field. The Windows pack writes the name of the Windows log into it. Capitals do not matter: `"system"` finds the same.
+
+You can also type a word without a field. `printer` finds every record that has this word in any of its values.
 
 ## Narrow the search
-
-<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-filter.webp" alt="The top values of the event ID field open from the field list in Discover, for the events of the Service Control Manager, with the Filter for and Filter out buttons of one value"></picture><figcaption><p>Add a term to the query from a field's top values.</p></figcaption></figure>
 
 Keep only the events of the Service Control Manager, the part of Windows that starts and stops services:
 
@@ -40,48 +40,52 @@ metadata.log_source = "System" AND metadata.log_provider = "Service Control Mana
 ```
 {% endcode %}
 
-`metadata.log_provider` holds the name of the Windows component that wrote the event. `AND` keeps the records that match both terms.
+`AND` keeps the records for which both conditions are true.
 
-You can also add a term from the field list. Under **Available fields**, select a field, such as `metadata.event_code`:
+You can add a condition without typing it:
 
-1. **Top 9 values** lists the most common values of the field in the matching records, with the share of each. The number in the title is how many values it lists.
-2. **Filter for** adds the value to your query with `AND`, and runs the search again.
-3. **Filter out** adds the value inside `NOT ( )`, and runs the search again.
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-filter.webp" alt="The top values of the event ID field open from the field list in Discover, for the events of the Service Control Manager, with the Filter for and Filter out buttons of one value"></picture><figcaption><p>Add a condition from the most frequent values of a field.</p></figcaption></figure>
 
-`7040` is the Windows event for a service whose start type changed. `win_service.name` holds the name of the service, `unmapped.EventData.param2` its old start type and `win_service.service_start_type` its new one.
+Select a field under **Available fields**, such as `metadata.event_code`:
+
+1. The list shows its most frequent values and the share of each.
+2. **Filter for** adds the value to your query and runs it again.
+3. **Filter out** adds it with `NOT`.
+
+`7040` is the Windows event for a service whose start type changed. `win_service.name` is the name of the service, and `win_service.service_start_type` its start type now.
 
 ## Count with a pipeline
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-pipeline-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-pipeline.webp" alt="A pipeline result in Discover with the Statistics view selected, the line that says how the result was made, and a table of services with how often their start type changed"></picture><figcaption><p>A pipeline turns the records into a table.</p></figcaption></figure>
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-pipeline-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-pipeline.webp" alt="A pipeline result in Discover with the Statistics view selected and a table of services with how often their start type changed"></picture><figcaption><p>A pipeline turns the records into a table.</p></figcaption></figure>
 
-Add `|` and a command. Everything before the first `|` picks records. Each stage after a `|` works on the rows of the stage before it.
+Add `|` and a command. In front of the first `|` stands which records you want. Each command behind it works on the rows that the one before it gives.
 
 {% code title="Windows Data View | the services whose start type changed most often" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = 7040
 | stats count AS changes by win_service.name
 | sort -changes
 | head 10
 ```
 {% endcode %}
 
-1. **Statistics** shows the result as a table: one row for each service, with its number of `changes`. `stats` groups the records and counts them, `sort -changes` puts the highest count first, and `head 10` keeps ten rows.
-2. **N output rows** above the table says how many rows the pipeline returned, and **Complete input coverage** says that every data shard answered.
+1. **Statistics** shows the table: one row for each service. `stats` counts, `sort -changes` puts the highest number first, and `head 10` keeps ten rows.
+2. The line above the table says how many rows there are.
 3. **Visualization** draws the same result as a chart.
 
 ## Chart it over time
 
-<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-timechart-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-timechart.webp" alt="A timechart result in Discover drawn as a chart, with one series for each start type that services were set to"></picture><figcaption><p>timechart counts per day, with one series for each new start type.</p></figcaption></figure>
+<figure><picture><source srcset="../.gitbook/assets/strikeql-quickstart-timechart-dark.webp" media="(prefers-color-scheme: dark)"><img src="../.gitbook/assets/strikeql-quickstart-timechart.webp" alt="A timechart result in Discover drawn as a chart, with one series for each start type that services were set to"></picture><figcaption><p>timechart counts per day, with one line for each start type.</p></figcaption></figure>
 
-{% code title="Windows Data View | start type changes per day, by new start type" %}
+{% code title="Windows Data View | changes per day, by start type" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.log_provider = "Service Control Manager" AND metadata.event_code = 7040
 | timechart span=1d count by win_service.service_start_type
 ```
 {% endcode %}
 
-1. **Visualization** draws one series for each value of `win_service.service_start_type`, the new start type, such as `auto start`, `demand start` or `disabled`. `timechart span=1d` counts the records in each day.
-2. **Statistics** shows the same numbers as a table, with a `_time` column for the start of each day.
+1. **Visualization** draws one line for each start type, such as `auto start`, `demand start` or `disabled`.
+2. **Statistics** shows the same numbers as a table. `_time` is the beginning of each day.
 
 ## Save the search
 
@@ -89,9 +93,9 @@ metadata.log_source = "System" AND metadata.log_provider = "Service Control Mana
 
 Open **Search actions** and select **Save as new saved search**.
 
-1. **Name**: a name that says what the search finds. It starts with the query text.
-2. **Description**: optional notes for whoever runs the search next.
-3. **Save search** saves the query with its Data View. **Cancel** closes the sheet without saving.
+1. **Name**: what the search finds.
+2. **Description**: notes for whoever runs it next. You can leave it empty.
+3. **Save search** saves the query with its Data View.
 
 See [Save and reuse searches](/docs/atlas/analytics/saved-searches.md).
 
@@ -99,9 +103,9 @@ See [Save and reuse searches](/docs/atlas/analytics/saved-searches.md).
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| **Search** stays off | The query has an error, or it is still being checked | Fix the part that is underlined. Select **Expand StrikeQL editor** to read the message. See [Write queries in the editor](query-editor.md#read-the-check-messages). |
-| **No events match this search** | Nothing matches in the time range | Pick a longer time range, or check the Data View |
-| **The pipeline returned no output rows** | A stage, such as `where`, removed every row | Remove stages from the end until rows come back |
+| **Search** stays off | The query has a mistake, or is being checked | Point at the underlined part, or open the large editor to read the message. See [Read the messages](query-editor.md#read-the-messages) |
+| **No events match this search** | Nothing fits in the time range | Choose a longer range, or look at the Data View |
+| A table with 0 rows | A command, such as `where`, left nothing | Take commands away from the end until rows come back |
 
 ## Next steps
 

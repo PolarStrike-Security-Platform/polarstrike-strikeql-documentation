@@ -1,57 +1,57 @@
 ---
-description: "Change the type of a value or write it as formatted text in StrikeQL with tonumber, tostring, printf, tobool, totimestamp and typeof."
+description: "Turn values into numbers, texts and times in StrikeQL with tonumber, tostring, printf, tobool, totimestamp and typeof."
 tags: [StrikeQL, Functions, Conversion]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Conversion functions
 
-Conversion functions change the type of a value, or write it as formatted text. A value that cannot be converted gives null.
+These functions turn one kind of value into another. A text that is a number already works as one, so you need `tonumber` mainly for times and lengths of time.
 
-## Reference
+| Function | What it gives | Example |
+| --- | --- | --- |
+| `tonumber(value)` | The number that the text holds. Of a time the seconds since 1970, of a length of time its seconds | `tonumber(now() - _time)` |
+| `tostring(value, [mode])` | The value as a text. See the modes below | `tostring(bytes, "commas")` |
+| `printf(format, value, …)` | A text with the values in it | `printf("%s: %.1f percent", device.hostname, share)` |
+| `tobool(value)` | `true`, `yes`, `on` and 1 are true. `false`, `no`, `off` and 0 are false | `tobool(unmapped.EventData.Enabled)` |
+| `totimestamp(value)`, `todatetime` | The time of a text such as `2026-12-04T08:00:00Z`, or of seconds since 1970 | `totimestamp(unmapped.EventData.NewTime)` |
+| `typeof(value)` | The [kind of the value](../data-types.md#kinds-of-values) | `typeof(metadata.event_code)` |
 
-| Signature | Returns | What it does | Example |
-| --- | --- | --- | --- |
-| `tonumber(value: any)` | number | Reads text as a number. A time or a duration becomes seconds. Text that is not a number gives null. | `tonumber(metadata.event_code)` |
-| `tostring(value: any, mode?: string)` | string | The value as text. A mode formats a number: `"commas"` adds thousands separators and two decimals for fractions, `"duration"` writes seconds as `HH:MM:SS` or `D+HH:MM:SS` past a day, and `"hex"` writes `0x` and uppercase hexadecimal. An unknown mode, or a mode on a value that is not a number, gives null. | `tostring(host.disk_bytes, "commas")` |
-| `printf(format: string, value: any, ...)` | string | Formats values into text: `%s` text, `%d` whole number, `%x` and `%X` hexadecimal, `%o` octal, `%f` decimal with an optional `.N` precision (6 by default, at most 1,024), and `%%` for a percent sign. A wrong format, or a missing or wrong value, gives null. | `printf("%s: %d events", metadata.log_source, total)` |
-| `tobool(value: any)` | bool | `true`, `1`, `yes` and `on` are true. `false`, `0`, `no`, `off` and empty text are false. Letter case does not matter. A number other than 0 is true. Anything else gives null. | `tobool(unmapped.EventData.Enabled)` |
-| `totimestamp(value: timestamp\|number\|string)` | timestamp | Turns RFC 3339 text, or seconds since 1970, into a time in UTC. Also `todatetime`. | `totimestamp(unmapped.EventData.NewTime)` |
-| `typeof(value: any)` | string | The type of the value: `int`, `float`, `bool`, `string`, `object`, `multivalue` or `null`. Accepts null. | `typeof(metadata.event_code)` |
+Modes of `tostring`:
+
+| Mode | Makes of 86461 |
+| --- | --- |
+| `"commas"` | `86,461` |
+| `"duration"` | `1+00:01:01`, which is one day and 61 seconds |
+| `"hex"` | `0x151BD` |
+
+Parts of a `printf` format: `%s` a text, `%d` a whole number, `%f` a number with a fraction, `%.2f` with two digits behind the point, `%x` and `%X` hexadecimal, `%o` octal, `%%` the percent sign.
 
 ## Examples
 
-{% code title="Windows Data View | event IDs as numbers" %}
-```strikeql
-metadata.log_source = "System"
-| eval event_number = tonumber(metadata.event_code)
-| where event_number >= 7000 AND event_number < 8000
-| stats count by event_number
-| sort event_number
-```
-{% endcode %}
-
-{% code title="Windows Data View | a one-line summary per channel" %}
+{% code title="Windows Data View | one line for each log" %}
 ```strikeql
 *
 | stats count AS total, dc(metadata.event_code) AS event_ids by metadata.log_source
-| eval summary = printf("%s: %d events, %d event IDs", metadata.log_source, total, event_ids)
 | sort -total
-| fields summary
+| eval line = printf("%s: %d events, %d event IDs", metadata.log_source, total, event_ids)
+| fields line
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | disk use with thousands separators" %}
+{% code title="Metrics Data View | large numbers that are easy to read" %}
 ```strikeql
 event.action = "node.load"
 | stats latest(host.disk_bytes) AS disk_bytes by service.instance
-| eval disk_bytes_text = tostring(disk_bytes, "commas")
+| eval disk_bytes = tostring(disk_bytes, "commas")
 ```
 {% endcode %}
 
+Turn numbers into texts in the last command. Behind it, `sort` and charts need them as numbers.
+
 ## Next steps
 
-* [convert](../commands/convert.md)
 * [Data types](../data-types.md)
 * [Time functions](time.md)
+* [convert](../commands/convert.md), for several columns at once

@@ -48,7 +48,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The top values of the event ID field open from the field list in Discover, for the events of the Service Control Manager, with the Filter for and Filter out buttons of one value"
-  caption: "Add a term to the query from a field's top values."
+  caption: "Add a condition from the most frequent values of a field."
 - file: strikeql-quickstart-pipeline.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22%0A%7C%20stats%20count%20AS%20changes%20by%20unmapped.EventData.param1%0A%7C%20sort%20-changes%0A%7C%20head%2010&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -69,7 +69,7 @@
     - ["Claude", "DataSyncSvc"]
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "A pipeline result in Discover with the Statistics view selected, the line that says how the result was made, and a table of services with how often their start type changed"
+  alt: "A pipeline result in Discover with the Statistics view selected and a table of services with how often their start type changed"
   caption: "A pipeline turns the records into a table."
 - file: strikeql-quickstart-timechart.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22%0A%7C%20timechart%20span%3D1d%20count%20by%20unmapped.EventData.param3&from=now-7d&to=now"
@@ -92,7 +92,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "A timechart result in Discover drawn as a chart, with one series for each start type that services were set to"
-  caption: "timechart counts per day, with one series for each new start type."
+  caption: "timechart counts per day, with one line for each start type."
 - file: strikeql-quickstart-save.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -138,7 +138,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The Discover search bar with a partly typed field name and the StrikeQL suggestions list showing the matching field and its type"
-  caption: "The editor suggests what fits where the cursor is."
+  caption: "The editor suggests what fits at the cursor."
 - file: strikeql-editor-signature.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -159,7 +159,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The Discover search bar with the cursor inside a round function call, and the hint under it that shows the arguments of round and what it returns"
-  caption: "Inside a function call, the hint shows its arguments."
+  caption: "In the brackets of a function you see what it takes."
 - file: strikeql-editor-check.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -181,7 +181,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The Discover search bar with a misspelled command underlined in red, the Search button turned off, and the button that opens the large editor"
-  caption: "A query with a mistake cannot run. The search bar underlines the mistake."
+  caption: "A query with a mistake cannot run."
 - file: strikeql-editor-expanded.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -206,7 +206,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The large StrikeQL editor open over Discover with a query on three lines, the message under the editor that names a mistake, Run search and the button that closes it"
-  caption: "The large editor shows long queries on several lines, with the message that names each problem."
+  caption: "The large editor shows a long query on its lines."
 - file: strikeql-errors-check.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -229,31 +229,8 @@
     - ["Claude", "DataSyncSvc"]
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "The large StrikeQL editor in Discover with a Windows path written with one backslash, the message under the editor that names the wrong escape and where it is, and Run search turned off"
-  caption: "The check names the mistake and where it is, before anything runs."
-- file: strikeql-errors-refusal.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20device.hostname%20IN%20%5B%20metadata.log_source%20%3D%20%22Application%22%20%7C%20fields%20device.hostname%20%5D&from=now-7d&to=now"
-  wait_for: "[data-testid=query-bar-search]"
-  steps:
-    - {wait_ms: 10000}
-    - {wait_ms: 10000}
-    - {wait_ms: 1500}
-    - {wait_for: "[data-slot=error-state] >> role=button[name='Copy error details']"}
-    - {wait_ms: 600}
-  callouts:
-    - {target: "[data-slot=error-state] >> text=Some of what you entered was not accepted", side: top}
-    - {target: "[data-slot=error-state] >> text=Indexer rejected query syntax, scope or controls", side: left}
-    - {target: "[data-slot=error-state] >> text=What to do", side: left}
-    - {target: "[data-slot=error-state] >> role=button[name='Retry']", side: left}
-    - {target: "[data-slot=error-state] >> role=button[name='Copy error details']", side: bottom}
-  replace:
-    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
-    - ["ChatGPT", "MediaHostSvc"]
-    - ["Claude", "DataSyncSvc"]
-    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
-    - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "Discover after a search whose subsearch returned too many values was stopped, with the title that names the problem, the message, the possible causes, what to do, and the buttons to try again and copy the details"
-  caption: "A search that stops while it runs explains why in place of the result."
+  alt: "The large StrikeQL editor in Discover with a Windows path written with one backslash, the message under the editor that names the mistake and where it is, and Run search turned off"
+  caption: "The message names the mistake and its place."
 - file: strikeql-patterns-exact.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -272,8 +249,8 @@
     - ["Claude", "DataSyncSvc"]
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "Discover with a search for one channel, one provider and one event ID in the search bar, and the matching service records under the Documents tab"
-  caption: "A channel, a provider and an event ID pick one kind of event."
+  alt: "Discover with a search for one log, one provider and one event ID in the search bar, and the matching service records under the Documents tab"
+  caption: "A log, a provider and an event ID together name one kind of event."
 - file: strikeql-patterns-wildcard.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Microsoft-Windows-Kernel-%2A%22&from=now-24h&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -293,7 +270,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "Discover with a wildcard search for kernel providers, and the top values of the provider field that show each provider the wildcard matched"
-  caption: "A wildcard matches every provider whose name fits the pattern."
+  caption: "A wildcard finds every provider whose name fits."
 - file: strikeql-patterns-exists.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=script.script_content%3A%2A&from=now-24h&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -316,9 +293,9 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The field list in Discover with the pointer on a field, showing the buttons that add the field as a column and filter on whether the field exists"
-  caption: "Point to a field to filter on whether records have it."
+  caption: "Point at a field to ask for it."
 - file: strikeql-pipelines-stats.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22Application%22%20AND%20metadata.log_provider%20%3D%20%22Windows%20Error%20Reporting%22%20AND%20metadata.event_code%20%3D%20%221001%22%0A%7C%20stats%20count%20AS%20reports%2C%20latest%28%40timestamp%29%20AS%20last_seen%20by%20unmapped.EventData.EventName%0A%7C%20sort%20-reports%0A%7C%20head%2010&from=now-7d&to=now"
+  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22Application%22%20AND%20metadata.log_provider%20%3D%20%22Windows%20Error%20Reporting%22%20AND%20metadata.event_code%20%3D%20%221001%22%0A%7C%20stats%20count%20AS%20reports%2C%20latest%28_time%29%20AS%20last_seen%20by%20unmapped.EventData.EventName%0A%7C%20sort%20-reports%0A%7C%20head%2010&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
   steps:
     - {wait_ms: 10000}
@@ -337,8 +314,8 @@
     - ["Claude", "DataSyncSvc"]
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "A stats pipeline in Discover with the Statistics view, the line that says how many rows the pipeline returned, and a table with one row for each kind of error report"
-  caption: "stats turns records into one row per group."
+  alt: "A stats pipeline in Discover with the Statistics view and a table with one row for each kind of error report"
+  caption: "stats makes one row for each group."
 - file: strikeql-pipelines-timechart.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=severity_id%20IN%20%284%2C%205%29%0A%7C%20timechart%20span%3D1h%20count%20by%20metadata.log_source&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -361,7 +338,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "A timechart pipeline in Discover drawn as a line chart with one series for each Windows log that received error events"
-  caption: "timechart counts per time bucket, with one series for each value of its by field."
+  caption: "timechart counts in spans of time, with one line for each value."
 - file: strikeql-pipelines-lookup.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%0A%7C%20stats%20count%20AS%20events%20by%20metadata.event_code%2C%20activity_name%0A%7C%20sort%20-events&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -381,8 +358,8 @@
     - ["Claude", "DataSyncSvc"]
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "A pipeline result in Discover where an activity_name column, written by the Windows pack when each event arrived, says what each System event did"
-  caption: "The Windows pack names what each event did when the event arrives."
+  alt: "A pipeline result in Discover where an activity_name column says what each System event did"
+  caption: "activity_name says what an event did."
 - file: strikeql-pipelines-top.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Microsoft-Windows-%2A%22%0A%7C%20top%208%20metadata.log_provider&from=now-24h&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -426,7 +403,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "A threshold pipeline in Discover with the Statistics view and the rows of the applications that crashed three times or more, with their faulting modules"
-  caption: "A pipeline that ends in where keeps only the groups over the limit."
+  caption: "where keeps the groups over the limit."
 - file: strikeql-hunt-sequence.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20IN%20%28%22Windows%20PowerShell%22%2C%20%22Microsoft-Windows-PowerShell%2FOperational%22%29%20AND%20metadata.event_code%20IN%20%28%22400%22%2C%20%22600%22%2C%20%224104%22%2C%20%22403%22%29%0A%7C%20sequence%20BY%20device.hostname%20%5Bmetadata.event_code%20%3D%20%22400%22%5D%20THEN%20%5Bmetadata.event_code%20%3D%20%22600%22%5D%20THEN%20%5Bmetadata.event_code%20%3D%20%224104%22%5D%20UNTIL%20%5Bmetadata.event_code%20%3D%20%22403%22%5D%20WITHIN%2010m&from=now-2h&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -447,7 +424,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "A sequence pipeline in Discover with one row for each completed chain of PowerShell events, with its host, start time, duration and number of stages"
-  caption: "sequence returns one row for each chain that completed in order."
+  caption: "sequence gives one row for each chain that came to its end."
 - file: strikeql-hunt-actions.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20metadata.log_provider%20%3D%20%22Service%20Control%20Manager%22%20AND%20metadata.event_code%20%3D%20%227040%22&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -470,7 +447,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The Search actions menu open in Discover after a search, with Add to hunt, Save as new saved search and Create Detection Rule among its items"
-  caption: "Search actions keeps a search or starts a rule from it."
+  caption: "Keep a search, or begin a rule with it."
 - file: strikeql-rule-query.webp
   route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22Application%22%20AND%20metadata.log_provider%20%3D%20%22Application%20Error%22%20AND%20metadata.event_code%20%3D%20%221000%22%0A%7C%20stats%20count%20AS%20crashes%2C%20values%28unmapped.EventData.ModuleName%29%20AS%20modules%20by%20device.hostname%2C%20unmapped.EventData.AppName%0A%7C%20where%20crashes%20%3E%3D%203&from=now-7d&to=now"
   wait_for: "[data-testid=query-bar-search]"
@@ -496,7 +473,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The Detection logic section of the Create detection rule sheet, with the rule type, a threshold pipeline in the StrikeQL query editor, the Test query button and the Data View the rule reads"
-  caption: "The rule editor checks the query with the same rules as Discover."
+  caption: "The editor of rules checks the query while you type."
 - file: strikeql-dashboard-filter.webp
   route: "/console/atlas/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
   wait_for: "[data-testid=dashboard-query-slot]"
@@ -528,7 +505,7 @@
     - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The visualization editor in Builder mode with the Windows source, a StrikeQL filter for Application errors, the Builder and StrikeQL switch, and the live preview"
-  caption: "The builder counts the records a filter picks."
+  caption: "The builder counts the records of a filter."
 - file: strikeql-dashboard-pipeline.webp
   route: "/console/atlas/dashboards/c93baefd-3487-435a-a579-057bdc8ebf61"
   wait_for: "[data-testid=dashboard-query-slot]"
@@ -599,53 +576,3 @@
     - ["deskflow-core.exe", "filesync-core.exe"]
   alt: "The Add control sheet with the Windows Data View, Values from a query chosen as the control type, and a StrikeQL filter in the values query editor"
   caption: "A control can offer only the values that a query finds."
-- file: strikeql-performance-explain.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20severity_id%20IN%20%283%2C%204%29&from=now-7d&to=now"
-  wait_for: "[data-testid=query-bar-search]"
-  steps:
-    - {wait_ms: 10000}
-    - {wait_ms: 10000}
-    - {wait_ms: 1500}
-    - {wait_for: "role=button[name='Expand document']"}
-    - {click: "role=button[name='Search actions']"}
-    - {click: "[data-slot=popover-content] >> role=button[name='Explain query']"}
-    - {wait_for: "role=dialog >> text=Segments to read"}
-    - {scroll: "role=dialog >> role=heading[name='What the search reads']"}
-    - {wait_ms: 600}
-  callouts:
-    - {target: "role=dialog >> role=heading[name='What the search reads']", side: left}
-    - {target: "role=dialog >> text=Workload >> nth=0", side: left}
-    - {target: "role=dialog >> role=heading[name='How the search narrows']", side: left}
-    - {target: "role=dialog >> role=heading[name='Query']", side: left}
-  replace:
-    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
-    - ["ChatGPT", "MediaHostSvc"]
-    - ["Claude", "DataSyncSvc"]
-    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
-    - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "The Explain query sheet for a search of System errors and warnings, with the stored segments and records the search reads, its workload, how the search narrows step by step and the query as it runs"
-  caption: "Explain query shows what a search will read, without running it."
-- file: strikeql-performance-pipeline.webp
-  route: "/console/atlas/discover?view=f0bdff96-0421-465e-b0ac-fe1aa242bddb&q=metadata.log_source%20%3D%20%22System%22%20AND%20severity_id%20IN%20%284%2C%205%29%0A%7C%20stats%20count%20AS%20errors&from=now-7d&to=now"
-  wait_for: "[data-testid=query-bar-search]"
-  steps:
-    - {wait_ms: 10000}
-    - {wait_ms: 10000}
-    - {wait_ms: 1500}
-    - {wait_for: "[aria-label='Pipeline execution details']"}
-    - {click: "role=button[name='Visualization']"}
-    - {wait_for: "[aria-label='Pipeline execution details'] ~ div [data-chart-surface]"}
-    - {wait_ms: 800}
-  callouts:
-    - {target: "[aria-label='Pipeline execution details'] >> text=/output rows?$/", side: bottom}
-    - {target: "[aria-label='Pipeline execution details'] >> text=/input coverage$/", side: bottom}
-    - {target: "[aria-label='Pipeline execution details'] >> p >> nth=0 >> span >> nth=2", side: right}
-    - {target: "[aria-label='Pipeline execution details'] >> text=/data shards answered/", side: bottom}
-  replace:
-    - ["S-1-5-21-86131921-1732357437-2763532570-1001", "S-1-5-21-3623811015-3361044348-30300820-1013"]
-    - ["ChatGPT", "MediaHostSvc"]
-    - ["Claude", "DataSyncSvc"]
-    - ["StoreAgentInstallFailure1", "StoreInstallFailure1"]
-    - ["deskflow-core.exe", "filesync-core.exe"]
-  alt: "The details above a pipeline result in Discover, with the number of output rows, the input coverage, how the answers were combined and how many data shards answered"
-  caption: "The details above a pipeline result say how complete it is and how it was combined."

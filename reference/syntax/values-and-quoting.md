@@ -1,127 +1,162 @@
 ---
-description: "Quote values and field names correctly, write backslashes in Windows paths, use wildcards, and know which parts of StrikeQL ignore letter case."
+description: "Write values in StrikeQL: quotes, backslashes in Windows paths, wildcards, capitals, numbers and addresses, and field names with spaces."
 tags: [StrikeQL, Syntax, Quoting, Wildcards]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Values and quoting
 
-StrikeQL has two kinds of quotes, and they mean different things. Double quotes make a value. Single quotes make a field name. This page also explains backslashes, wildcards and letter case.
+A text stands in quotes, `"like this"` or `'like this'`. Both mean the same. In the filter a single word needs no quotes. Behind a pipe a word without quotes is the name of a field.
 
-| Form | Meaning | Example |
+| You write | In the filter | Behind a pipe |
 | --- | --- | --- |
-| `"text"` | A value | `metadata.log_source = "System"` |
-| `'name'` | A field name | `'event.original':*` |
-| A word without quotes | A value or a field name, depending on where it stands | `metadata.event_code:7040` |
+| `"Ana Li"`, `'Ana Li'` | A text | A text |
+| `admin` | A text | The field `admin` |
+| `7040`, `10.0.0.0/8`, `2026-12-28`, `5m` | A number, a network, a day, a length of time | The same |
 
-## Values without quotes
+Put a text in quotes when it holds a space or one of the signs `: ( ) [ ] , " ' = < > | & ; # $`. A forgotten quote is reported in its own line, because a text ends before the line does.
 
-In the filter (the part before the first `|`), a word without quotes can contain letters, digits and `_ . - @ * ? % / \ +`. IP addresses, CIDR blocks, file paths, wildcard patterns and host names with hyphens are therefore one word: `metadata.event_code:4104`, `metadata.log_provider:Microsoft-Windows-*`.
+## Numbers, texts and addresses
 
-Put a value in double quotes when it contains a space, `:`, `(`, `)`, `,`, `"` or a keyword such as `AND`.
+What is stored decides how two values are compared, and not whether you wrote quotes. `metadata.event_code = 7040` and `metadata.event_code = "7040"` are the same search, on both sides of the pipe.
 
-## Double-quoted values
-
-A backslash inside double quotes starts an escape. Which escapes work depends on where the value stands.
-
-| Where | Escapes that work | Any other backslash |
+| You write | The record holds | Found |
 | --- | --- | --- |
-| The filter, before the first `\|` | `\"` `\\` `\/` `\b` `\f` `\n` `\r` `\t` `\uXXXX` | The query is refused: "invalid escape" |
-| Expressions in `eval` and `where`, and quoted command arguments | `\"` and `\\` | Kept as written, so `"\d+"` reaches a regular expression as `\d+` |
+| `= 443` | The number 443, or the text `443` | Yes |
+| `= 443` | The text `0443` | No: a code with a zero in front is no number |
+| `= 1.1` | The text `1.10` | No: such texts are versions |
+| `= 10.0.0.0/8` | The address `10.1.2.3`, also as text | Yes |
+| `= "2001:DB8::1"` | The address `2001:db8::1` | Yes |
+| `= 2026-12-28` | Every time of that day | Yes |
+| `= true` | True, or the text `true` | Yes |
+| `= a` | A list with the item `a` | Yes |
 
-A value without its closing double quote is refused with "unterminated string literal". A control character typed inside a value, such as a tab, is refused as an invalid escape.
+A number is written with digits and a point: `1500000` and not `1,500,000`. A size is a number too: write `10000000` in place of 10 MB. A length of time has a unit: `5m`, `1.5h`, `30s`.
+
+## Backslashes
+
+In quotes a backslash begins a sign that has another meaning:
+
+| You write | It is |
+| --- | --- |
+| `\\` | A backslash |
+| `\"` and `\'` | A quote |
+| `\*` and `\?` | The sign itself, and no wildcard |
+| `\%` and `\_` | The sign itself behind `LIKE` |
+| `\n` `\r` `\t` | A line break, a return, a tab. Not behind a comparison |
+| `\u0009` | The sign with this number, here a tab |
+
+Every other backslash is refused, and the message marks its place.
 
 ### Windows paths
 
-In the filter, write each backslash of a Windows path as `\\`. A single `\` before a letter is an escape, and most letters are not valid escapes.
+Write every backslash of a path twice:
 
-{% code title="Windows Data View | applications that a firewall rule names, under Program Files" %}
+{% code title="Windows Data View | programs under Program Files that a firewall rule names" %}
 ```strikeql
 metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
   AND unmapped.EventData.ApplicationPath = "C:\\Program Files\\*"
 ```
 {% endcode %}
 
-A word without quotes has no escapes, so a path such as `*\powershell.exe` needs no doubling there. A word without quotes cannot contain `:`, though, so quote any path that has a drive letter.
+In the filter a name without quotes keeps its backslash as it is: `user.name = CORP\ana`. A path with a drive letter holds a colon, so it stands in quotes.
 
-In an expression, a regular expression needs its own backslash for every literal backslash, and the string needs one more for each of those:
+Between the slashes of a regular expression a backslash of the path is written twice, and nothing more:
 
-{% code title="Windows Data View | the same paths matched with a regular expression in where" %}
+{% code title="Windows Data View | the same paths with a regular expression" %}
 ```strikeql
 metadata.log_source = "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall"
-| where match(unmapped.EventData.ApplicationPath, "(?i)^C:\\\\Program Files\\\\")
+| where unmapped.EventData.ApplicationPath =~ /^C:\\Program Files\\/
 | stats count by unmapped.EventData.ApplicationPath
 ```
 {% endcode %}
 
-The string `"(?i)^C:\\\\Program Files\\\\"` becomes `(?i)^C:\\Program Files\\`, which the regular expression reads as the literal text `C:\Program Files\` at the start of the value.
-
-## Quoted field names
-
-A name in single quotes always means a document field. Inside it, `\'` is a quote and `\\` is a backslash.
-
-* Use single quotes for a key that a dotted path cannot express. `'a.b'` is one top-level key named `a.b`, while `a.b` is the key `b` inside the object `a`.
-* A quoted name is always a document field, even when it starts with `_` or `@`. `'_severity'` is a document key named `_severity`; `_severity` without quotes is the record's severity.
-* A quoted name needs an operator after it, and it can never be a value.
-* A double-quoted string can never name a field.
-
 ## Wildcards
 
-`*` matches any run of characters, including none. `?` matches exactly one character. A wildcard pattern always covers the whole value, and it ignores letter case.
+`*` is any number of signs, also none. `?` is exactly one sign, as you see it on the screen. A wildcard works in quotes and without them, and the pattern covers the whole value.
 
-| Where | Wildcards apply |
-| --- | --- |
-| `field:value`, `field = value`, `field != value` | Yes |
-| Each item of `field IN (...)`, and each value that `IN lookup(...)` reads from a table | Yes |
-| `field LIKE "..."` | No: use `%` for any run and `_` for one character |
-| `STARTSWITH`, `ENDSWITH`, `CONTAINS` | No: the value is taken literally |
-| Regular expressions | No: regular expression rules apply |
-| Comparisons in `eval` and `where` | No: `*` is an ordinary character there |
-
-{% hint style="warning" %}
-In any quoted StrikeQL value, `*` and `?` are always wildcards, and they cannot be escaped. Quotes do not make them literal, and `\*` is refused as an invalid escape. To match a literal `*` or `?`, use `CONTAINS`, `STARTSWITH` or `ENDSWITH`, or a regular expression with `\*` or `\?`. A value that comes from somewhere else, such as an indicator or a lookup table row, keeps the same rule: a `*` or `?` in it matches as a pattern.
-{% endhint %}
-
-{% code title="Windows Data View | System events from every provider whose name starts with Microsoft-Windows-Kernel" %}
+{% code title="Windows Data View | every provider whose name begins with Microsoft-Windows-Kernel" %}
 ```strikeql
 metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-Kernel-*"
 | stats count by metadata.log_provider
 ```
 {% endcode %}
 
-{% code title="Windows Data View | wildcard items in a list" %}
+{% code title="Windows Data View | wildcards in a list" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-  AND script.script_content IN ("*Get-*", "*Set-*")
+metadata.event_code = 4104 AND script.script_content IN ("*Get-Process*", "*Get-Service*")
 ```
 {% endcode %}
 
-{% code title="Windows Data View | a literal question mark, matched with CONTAINS" %}
+To search for the sign itself, put a backslash in front of it:
+
+{% code title="Windows Data View | downloads whose address holds a question mark" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-Bits-Client/Operational" AND metadata.event_code = "59"
-  AND unmapped.EventData.url CONTAINS "?"
+metadata.log_source = "Microsoft-Windows-Bits-Client/Operational" AND metadata.event_code = 59
+  AND unmapped.EventData.url CONTAINS "\?"
 ```
 {% endcode %}
 
-## Letter case
-
-| Element | Letter case matters |
+| Where | `*` and `?` |
 | --- | --- |
-| Keywords (`AND`, `BY`, `AS`, `TO`), command names, function names and options such as `span=` | No |
-| Field names | Yes: `unmapped.EventData.AppName` and `unmapped.EventData.appname` are different fields |
-| `:`, `=`, `!=`, `IN`, `LIKE`, `STARTSWITH`, `ENDSWITH`, `CONTAINS` and free text in the filter | No |
-| `=~`, `!~`, `match()`, `replace()` and `rex` | Yes, unless the pattern uses the `i` flag or starts with `(?i)` |
-| `=`, `==` and `!=` in `eval` and `where` | Yes. See [Expressions](expressions.md#comparison) |
+| A free word, and behind `:`, `=`, `!=`, `IN`, `CONTAINS`, `STARTSWITH`, `ENDSWITH` | Wildcards. In a free word they stop at a space |
+| Behind `LIKE` | Plain signs. There `%` is any number of signs and `_` is one |
+| In a regular expression | They say how often. See [Operators](operators.md#regular-expressions) |
+| A value that comes from a record or a lookup table | Plain signs |
+| The name of a field | `user.*` are all fields below `user`. See [Fields](../fields.md#several-fields-at-once) |
+
+## Capitals
+
+**A search does not look at capitals.** `admin`, `Admin` and `ADMIN` find the same records, in the filter and in `where`, in lists, wildcards and regular expressions, and in values from a subsearch or a lookup table. It holds for every script: `straße` and `STRASSE` are the same.
+
+**A result keeps them.** `stats count by user.name` gives one row for `Admin` and one for `admin`, because an odd spelling can be the trace you look for. Two fields of a record that you compare with each other are the same only with the same capitals.
+
+| You want | Write |
+| --- | --- |
+| Only this spelling | `user.name = CASE("Admin")`, `CASE(Denied)`, `=~ CASE(/^Svc_/)` |
+| One row for all spellings | `stats count by lower(user.name) AS person` |
+| Two fields compared without capitals | `where lower(user.name) = lower(actor.user.name)` |
+
+{% hint style="warning" %}
+A count by name can be kept low by somebody who writes the name in another way each time. In a Detection Rule that counts by a name, group by `lower(user.name)`. A note beside the answer says when groups differ only in capitals.
+{% endhint %}
+
+## Quoted field names
+
+A name of letters, digits, `_`, `@` and dots needs no quotes. Any other name, such as one with a space or a `-`, stands in quotes wherever a command expects the name of a field:
+
+{% code title="Windows Data View | a field whose name has a space" %}
+```strikeql
+metadata.log_source = "Microsoft-Windows-Windows Defender/Operational"
+| stats count by "unmapped.EventData.Product Name", metadata.event_code
+```
+{% endcode %}
+
+In the filter and in a calculation a text in quotes is always a value. Two ways lead to such a field there:
+
+| Where | Write |
+| --- | --- |
+| In the filter | A `?` in place of the sign: `unmapped.EventData.Product?Name = "*Antivirus"` |
+| In `where` and `eval` | Give it a plain name first, with [rename](../commands/rename.md) |
+
+{% code title="Windows Data View | a plain name first, then a condition" %}
+```strikeql
+metadata.log_source = "Microsoft-Windows-Windows Defender/Operational"
+| rename "unmapped.EventData.Product Name" AS product
+| where product = "*Antivirus"
+| stats count by product, metadata.event_code
+```
+{% endcode %}
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| invalid escape | A single backslash in a double-quoted filter value, such as `"C:\Program Files"` | Double each backslash: `"C:\\Program Files"` |
-| unterminated string literal | A double quote is missing at the end of a value | Add the closing `"` |
-| unterminated quoted identifier | A single quote is missing at the end of a field name | Add the closing `'` |
-| A wildcard search matches more than you expected | `*` and `?` in a quoted value are always wildcards | Use `CONTAINS`, `STARTSWITH`, `ENDSWITH` or a regular expression for a literal `*` or `?` |
+| A message about a backslash | A single backslash in quotes, as in a Windows path | Write it twice: `"C:\\Program Files"` |
+| A message that a text has no end | The closing quote is missing | Add it in the same line |
+| `where` finds nothing, and a note says that no record has the field | A text stands without quotes | `where status = "failure"`, and not `where status = failure` |
+| A name with an apostrophe is refused, such as `O'Brien` | The `'` begins a text | Put the whole name in quotes: `"O'Brien"` |
 
 ## Next steps
 

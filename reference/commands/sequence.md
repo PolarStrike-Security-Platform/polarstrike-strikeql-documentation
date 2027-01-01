@@ -1,62 +1,72 @@
 ---
-description: "Find events that happen in a set order for the same key with the StrikeQL sequence command."
-tags: [StrikeQL, Commands, sequence, Detection]
+description: "Find events that follow each other in an order, for the same host or person, with the StrikeQL sequence command."
+tags: [StrikeQL, Commands, sequence, Correlation]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # sequence
 
-`sequence` finds chains of events in a set order. For each key, it looks for an event that matches stage 1, then one that matches stage 2, and so on, in time order, within an optional time limit. Each complete chain gives one row, and the key starts over.
+`sequence` finds events that happen one after another, in an order that you write, for the same value of a field. Use it for a chain such as "failed sign-in, then a successful one, then a new service".
 
 ## Syntax
 
 {% code title="Syntax | the sequence command" %}
-```strikeql
-| sequence BY <field> [, <field> ...] [<stage 1 condition>] THEN [<stage 2 condition>] [THEN [...] ...] [UNTIL [<condition>]] [WITHIN <span>]
+```text
+| sequence BY <field> [, <field> ...]
+    [<condition>] THEN [<condition>] [THEN [<condition>] ...]
+    [UNTIL [<condition>]] [WITHIN <length of time>]
 ```
 {% endcode %}
 
-## Arguments
+Square brackets around a condition belong to the command.
 
-| Argument | Required | What it does |
+| Part | Needed | What it is |
 | --- | --- | --- |
-| `BY <fields>` | Yes, first | The key. With several fields, the whole chain must happen on the same set of values, such as the same user on the same host. |
-| `[<condition>]` stages | Yes, at least two | Conditions in square brackets, joined by `THEN`. An empty stage is refused. |
-| `UNTIL [<condition>]` | No | An event that matches it cancels the chain the key has in progress. It never counts as a stage. |
-| `WITHIN <span>` | No | The whole chain must finish within this time of its first stage. A chain that runs out of time starts over. No limit by default. |
+| `BY` | Yes | The fields that all events of a chain share, such as the host. A function works too: `BY lower(user.name)` |
+| `[<condition>]` | Yes, two or more | The steps, in their order. Each is a [condition](../syntax/expressions.md#conditions) as in `where`, so texts stand in quotes |
+| `UNTIL` | No | An event that fits here breaks the chains that are under way |
+| `WITHIN` | No | The longest time from the first step to the last, such as `10m` |
 
-## Output
+## What it gives
 
-One row for each complete chain:
+One row for each chain that came to its end, the oldest first:
 
-| Column | Value |
+| Column | What it holds |
 | --- | --- |
-| The `BY` fields | The key |
-| `_time` | When the first stage happened, in UTC |
-| `duration` | Seconds from the first stage to the last |
-| `stages` | How many stages the chain has |
+| The `BY` fields | Who or where |
+| `_time` | When the first step happened |
+| `duration` | The seconds from the first step to the last |
+| `stages` | How many steps the chain has |
 
-Each key is read once, in time order, and each stage takes the first event that matches it.
+Other events between two steps do not matter. Capitals count in the `BY` fields: with `BY lower(user.name)` a person who writes the name in another way still belongs to the same chain.
 
 ## Examples
 
-{% code title="Windows Data View | a service set to disabled and then stopped, within an hour" %}
+{% code title="Windows Data View | a service that was disabled and then stopped, within an hour" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code IN ("7040", "7036")
-| sequence BY device.hostname, win_service.name [metadata.event_code = "7040" AND win_service.service_start_type = "disabled"] THEN [metadata.event_code = "7036" AND unmapped.EventData.param2 = "stopped"] WITHIN 1h
+metadata.log_source = "System" AND metadata.event_code IN (7040, 7036)
+| sequence BY device.hostname, win_service.name
+    [metadata.event_code = 7040 AND win_service.service_start_type = "disabled"]
+    THEN [metadata.event_code = 7036 AND unmapped.EventData.param2 = "stopped"]
+    WITHIN 1h
 ```
 {% endcode %}
 
-{% code title="Windows Data View | a PowerShell engine start, a provider start and a script block on one host" %}
+{% code title="Windows Data View | PowerShell starts, loads a provider and runs a script, before it stops" %}
 ```strikeql
-metadata.log_source IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND metadata.event_code IN ("400", "600", "4104", "403")
-| sequence BY device.hostname [metadata.event_code = "400"] THEN [metadata.event_code = "600"] THEN [metadata.event_code = "4104"] UNTIL [metadata.event_code = "403"] WITHIN 10m
+metadata.log_source IN ("Windows PowerShell", "Microsoft-Windows-PowerShell/Operational") AND metadata.event_code IN (400, 600, 4104, 403)
+| sequence BY device.hostname
+    [metadata.event_code = 400] THEN [metadata.event_code = 600] THEN [metadata.event_code = 4104]
+    UNTIL [metadata.event_code = 403]
+    WITHIN 10m
 ```
 {% endcode %}
+
+Put all events that a step can need into the filter. What the filter leaves out, no step can find.
 
 ## Next steps
 
-* [transaction](transaction.md)
+* [transaction](transaction.md), for events that belong together without an order
 * [Write Detection Rule and hunting queries](../../guides/detections-and-hunting.md)
-* [Expressions](../syntax/expressions.md)
+* [where](where.md)

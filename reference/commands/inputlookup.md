@@ -1,53 +1,46 @@
 ---
 description: "Read the rows of a lookup table with the StrikeQL inputlookup command."
-tags: [StrikeQL, Commands, inputlookup]
+tags: [StrikeQL, Commands, inputlookup, Lookups]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # inputlookup
 
-`inputlookup` replaces the current rows with the rows of a lookup table. Use it to read or check what a lookup holds, or to start a pipeline from reference data.
+`inputlookup` gives the rows of a lookup table. Use it to see what a table holds, or to begin a query with it.
 
 ## Syntax
 
 {% code title="Syntax | the inputlookup command" %}
-```strikeql
+```text
 | inputlookup <table>
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<table>` | Yes | One lookup table name |
-
-## How it works
-
-* The columns are the table's key column and its other columns, with their types.
-* The rows come sorted by the key.
-* `inputlookup` is a normal stage, so it comes after the first stage. Write `*` there. It drops the rows of the stages before it.
+It usually stands first, without a filter in front. Rows that were there before it are gone.
 
 ## Examples
 
-{% code title="Any Data View | read the LAPS password attribute table" %}
+{% code title="Any Data View | what a table of the Windows pack holds" %}
 ```strikeql
-*
 | inputlookup windows_laps_password_properties
 ```
 {% endcode %}
 
-{% code title="Any Data View | the rule exceptions operators added to the Windows pack" %}
+{% code title="Any Data View | the exceptions that were added to the rules of the Windows pack" %}
 ```strikeql
-*
 | inputlookup windows_security_ingest_rule_exceptions
-| where lower(excluded) = "true"
+| where excluded = "true"
 | fields tuning_key
 ```
 {% endcode %}
+
+{% hint style="info" %}
+In a dashboard, `inputlookup` is refused, because the filters of the dashboard could not reach its rows. A report of a saved search refuses it too.
+{% endhint %}
 
 ## Next steps
 
 * [lookup](lookup.md)
 * [outputlookup](outputlookup.md)
+* [A condition with a lookup table](../syntax/operators.md#membership-from-a-lookup)

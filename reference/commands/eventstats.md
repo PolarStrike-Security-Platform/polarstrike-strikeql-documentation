@@ -1,37 +1,27 @@
 ---
-description: "Add group totals and averages to every row with the StrikeQL eventstats command, without removing rows."
+description: "Write the count, sum or average of a group into each of its rows with the StrikeQL eventstats command."
 tags: [StrikeQL, Commands, eventstats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # eventstats
 
-`eventstats` computes aggregates for each group like `stats`, then writes the results of each group onto every row of that group. It removes no rows and keeps their order. Use it to compare each row with its group, for example as a share of a total.
+`eventstats` sums up groups as [stats](stats.md) does, and then writes the result into every row of the group. No row is lost. Use it to compare a row with its group.
 
 ## Syntax
 
 {% code title="Syntax | the eventstats command" %}
-```strikeql
-| eventstats <aggregate> [AS <name>] [, ...] [BY <field> [, <field> ...]]
+```text
+| eventstats <function> [AS <name>] [, <function> ...] [BY <field> [, <field> ...]]
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<aggregate>` | Yes | Any [aggregate function](../functions/aggregate.md). Aggregates you define with `defagg` do not work here. |
-| `AS <name>` | No | The name of the result column. Without it, the column is named after the call. |
-| `BY <fields>` | No | The fields to group by. Without `BY`, all rows form one group. |
-
-## Output
-
-The same rows, each with one more column for each aggregate. A column that already has that name is replaced.
+The functions and the fields behind `BY` are those of `stats`. Without `BY` all rows are one group.
 
 ## Examples
 
-{% code title="Windows Data View | the share of each channel in all events" %}
+{% code title="Windows Data View | the share of each log in all events" %}
 ```strikeql
 *
 | stats count AS events by metadata.log_source
@@ -41,17 +31,17 @@ The same rows, each with one more column for each aggregate. A column that alrea
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | CPU readings well above the Node's own average" %}
+{% code title="Metrics Data View | readings far above the average of the Node" %}
 ```strikeql
 event.action = "node.load"
-| eventstats avg(host.cpu_percent) AS node_avg by service.instance
-| where host.cpu_percent > node_avg * 2
-| fields @timestamp, service.instance, host.cpu_percent, node_avg
+| eventstats avg(host.cpu_percent) AS usual by service.instance
+| where host.cpu_percent > usual * 2
+| fields _time, service.instance, host.cpu_percent, usual
 ```
 {% endcode %}
 
 ## Next steps
 
 * [stats](stats.md)
-* [streamstats](streamstats.md)
+* [streamstats](streamstats.md), which counts from row to row
 * [Aggregate functions](../functions/aggregate.md)

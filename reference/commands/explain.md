@@ -1,47 +1,44 @@
 ---
-description: "See how the Indexers would run a query, without running it, with the StrikeQL explain command."
+description: "See how a query would be run, without running it, with the StrikeQL explain command."
 tags: [StrikeQL, Commands, explain, Performance]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # explain
 
-`explain` returns the plan of the query, how the Indexers would run it and how much data they could skip, instead of running it. Use it to check that your filter narrows the search before you run a costly query.
+`explain` shows how a query would be run, step by step, instead of running it. Use it before a large query, to see which steps work row by row and which ones have to hold rows.
 
 ## Syntax
 
 {% code title="Syntax | the explain command" %}
-```strikeql
+```text
 <query>
 | explain
 ```
 {% endcode %}
 
-## Rules
+It is the last command and takes nothing.
 
-* `explain` is the last stage.
-* It can only be in the main query, never in a subsearch.
-* It cannot be used with `collect` or `outputlookup`.
-* It takes no arguments.
+## What it gives
 
-In **Discover**, **Search actions** also has **Explain query**, which shows the plan of a search without a pipeline. For a pipeline, the plan is in the details above its result. See [Keep queries fast](../../guides/performance.md).
+One row for each step:
 
-## Examples
+| Column | What it holds |
+| --- | --- |
+| `step` | The number of the step |
+| `command` | What the step does. The first one reads the records |
+| `how` | How it does it: row by row, or by holding what it needs. A step that holds rows goes to the disk when its memory is used up |
 
-{% code title="Windows Data View | see the plan of a summary before running it" %}
+The query itself is not run, so `explain` says nothing about how many records it would find.
+
+## Example
+
+{% code title="Windows Data View | look at a query before it runs" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code IN ("7036", "7040")
+metadata.log_source = "System" AND metadata.event_code IN (7036, 7040)
 | stats count AS changes by win_service.name
 | where changes >= 10
-| explain
-```
-{% endcode %}
-
-{% code title="Everything Data View | check which Indexes a from reads" %}
-```strikeql
-from index=windows, index=metrics earliest=now-1h *
-| stats count by _index
 | explain
 ```
 {% endcode %}

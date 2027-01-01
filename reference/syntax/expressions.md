@@ -1,15 +1,15 @@
 ---
-description: "Write eval and where expressions: values, field references, arithmetic, comparison, function calls, types and missing values."
+description: "Calculate in where and eval: numbers, texts, times and lengths of time, functions, and what happens when a value is missing."
 tags: [StrikeQL, Syntax, Expressions]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Expressions
 
-An expression computes a value for each row. You write expressions in `eval` and `where`, in `let` definitions, in the `startswith=` and `endswith=` conditions of `transaction`, in the stages of `sequence`, in `foreach` templates and as function arguments.
+An expression calculates one value for each row. It stands behind a pipe: in `where` and `eval`, in the brackets of a function, in the conditions of `transaction` and `sequence`, and in functions of your own.
 
-{% code title="Windows Data View | label Application log levels with an expression" %}
+{% code title="Windows Data View | a name for each level of the Application log" %}
 ```strikeql
 metadata.log_source = "Application" AND severity_id IN (3, 4)
 | eval kind = if(severity_id = 4, "Error", "Warning"), crash = metadata.log_provider = "Application Error"
@@ -17,121 +17,127 @@ metadata.log_source = "Application" AND severity_id IN (3, 4)
 ```
 {% endcode %}
 
-## Values
+## What can stand in it
 
-| Value | Examples | Notes |
-| --- | --- | --- |
-| Whole number | `0`, `7040`, `-1` | Exact up to the 64-bit range. A larger number is refused. |
-| Decimal number | `0.5`, `.25`, `1e3`, `2.5E-4` | Must be finite |
-| Text | `"System"`, `"\d+"` | `\"` and `\\` are decoded; other backslash sequences are kept for regular expressions |
-| Boolean | `true`, `false` | Letter case is ignored |
-| Null | `null` | Letter case is ignored |
-
-## Field references
-
-A name without quotes that is not followed by `(` is a field. Names contain letters, digits, `_`, `.` and `@`, with optional path steps:
-
-| Form | Example | Meaning |
-| --- | --- | --- |
-| Dotted path | `unmapped.EventData.param1` | The key `param1` inside `EventData` inside `unmapped` |
-| List position | `collector.inputs[0]` | The first item of a list |
-| Every list item | `collector.inputs[*].kind` | The `kind` of every item, as several values |
-| Quoted key step | `unmapped.EventData['param1']` | A key written as a quoted name |
-| Quoted name | `'event.original'` | A document field named exactly as written |
-| Record field | `@timestamp`, `_index`, `_message` | A field that the Indexer keeps for every record |
-
-{% hint style="info" %}
-`-` means subtraction in an expression. Put a field whose name contains `-` in single quotes, otherwise `field-name` is read as `field - name`.
-{% endhint %}
-
-## Operators
-
-| Precedence (loose to tight) | Operators | Notes |
-| --- | --- | --- |
-| 1 | `OR` | Three-valued logic |
-| 2 | `AND` | Three-valued logic |
-| 3 | `NOT` | Before its operand |
-| 4 | `=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=` | One comparison at a time: `a < b < c` is refused |
-| 5 | `+`, `-` | Numbers, and times with durations |
-| 6 | `*`, `/`, `//` | `/` divides as decimals; `//` rounds the quotient down |
-| 7 | `-` before a value | Negation |
-| 8 | Function call, parentheses, value, field | |
-
-The filter operators `:`, `IN`, `LIKE`, `=~`, `STARTSWITH`, `ENDSWITH`, `CONTAINS`, `BETWEEN` and `_exists_` do not exist in expressions. Use the functions `in()`, `like()`, `match()`, `cidrmatch()` and `isnotnull()` instead.
-
-### Arithmetic
-
-* `+`, `-`, `*` and `//` on two whole numbers give an exact whole number. A result outside the exact range is null.
-* `/` always divides as decimals. Division by zero, and any other result that is not a finite number, is null.
-* `//` rounds the quotient down: `-7 // 2` is `-4`.
-
-### Comparison
-
-* Numbers compare by value: `7040 = 7040.0` is true.
-* Text compares exactly, and letter case matters. Text is never turned into a number to compare it: a field that holds the text `"7040"` is not equal to the number `7040`. Use `lower()` on both sides to ignore letter case.
-* IP addresses compare as addresses.
-* `<`, `<=`, `>` and `>=` order numbers, times, durations and text. Comparing two values of types that cannot be ordered together is refused when the editor knows both types.
+| You write | It is |
+| --- | --- |
+| `"System"`, `'System'` | A text |
+| `7040`, `0.5`, `1.5e3` | A number |
+| `5m`, `1.5h`, `30s` | A length of time |
+| `2026-12-28`, `2026-12-28T14:03:07Z` | A day or a moment, beside a time |
+| `10.0.0.1`, `10.0.0.0/8` | An address or a network |
+| `true`, `false`, `null` | True, false, and no value |
+| `unmapped.EventData.param1` | The value of a field. Dots lead into it |
+| `collector.inputs[0]`, `collector.inputs[*].kind` | The first item of a list, and the `kind` of every item |
+| `lower(user.name)` | What a function gives |
 
 {% hint style="warning" %}
-Many fields that a pack reads from text hold text, even when they look like numbers. On the **Windows** Data View, `metadata.event_code` is text, while `severity_id` and `logon_type_id` are numbers. In expressions, compare the event ID with a quoted value, as the shipped Detection Rules do (`metadata.event_code = "7040"`), or convert it first with `tonumber()`. The filter compares number-like values by value, so `metadata.event_code = 7040` works before the first `|`.
+A word without quotes is always a field here. `where status = failure` compares two fields. Write `where status = "failure"`.
 {% endhint %}
 
-{% code title="Windows Data View | in where, compare the event ID as text" %}
-```strikeql
-metadata.log_source = "System"
-| where metadata.event_code = "7040"
-| stats count by win_service.name
-```
-{% endcode %}
+A field whose name has a space or a `-` gets a plain name first: `| rename "Event ID" AS event_id`. See [Quoted field names](values-and-quoting.md#quoted-field-names).
 
-### Time arithmetic
+## Arithmetic
 
-| Expression | Result |
-| --- | --- |
-| `time + duration`, `time - duration` | A time |
-| `time + number`, `time - number` | A time; the number is seconds |
-| `time - time` | Seconds, as a decimal number |
+| Sign | Example | Gives |
+| --- | --- | --- |
+| `+` `-` `*` | `bytes_in + bytes_out` | The sum, the difference, the product |
+| `/` | `7 / 2` | 3.5, always the true quotient |
+| `//` | `7 // 2`, `-7 // 2` | 3 and -4, rounded down |
+| `-` | `-delta` | The opposite number |
 
-Anything else, such as adding two times, is refused.
+* `*`, `/` and `//` come before `+` and `-`. Brackets come first.
+* Whole numbers are exact, however large they are.
+* A division by zero gives no value.
+* A text that is a number counts as one: `metadata.event_code + 1` works.
+* Put a space on both sides of a minus between two fields: `total - errors`.
+* Texts are joined with `strcat(first, " ", last)`, and not with `+`.
 
-{% code title="Windows Data View | seconds between the event and its arrival at the Indexer" %}
-```strikeql
-metadata.log_source = "System"
-| eval delay_seconds = _ingest_at - @timestamp
-| stats avg(delay_seconds) AS avg_delay, max(delay_seconds) AS max_delay by device.hostname
-```
-{% endcode %}
-
-## Function calls
-
-`name(arg, ...)` calls a function or a `let` definition. Arguments can be given by position or by name (`name = value`); arguments by position come first. An unknown function is refused, with a suggestion when a function has a similar name. An aggregate such as `count()` outside `stats` and its relatives is refused. See [Functions](../functions/README.md).
-
-{% code title="Windows Data View | an argument given by name" %}
+{% code title="Windows Data View | the share of each provider, in percent" %}
 ```strikeql
 metadata.log_source = "Application"
 | stats count AS events by metadata.log_provider
 | eventstats sum(events) AS total
-| eval share_pct = round(100 * events / total, precision = 1)
+| eval share_pct = round(100 * events / total, 1)
 | sort -events
 | head 10
 ```
 {% endcode %}
 
-## Missing values and three-valued logic
+## Time arithmetic
 
-A field that a row lacks is null. Expressions treat null as unknown:
-
-| Expression | Result when a value is null |
+| You write | It gives |
 | --- | --- |
-| `a = b`, `a < b` and other comparisons | null |
-| `a + b` and other arithmetic | null |
-| `true OR null` | true |
-| `false AND null` | false |
-| `true AND null`, `false OR null`, `NOT null` | null |
+| `_time - 1h`, `now() + 5m` | A time |
+| `now() - _time` | A length of time |
+| `now() - _time > 5m` | True or false |
+| `(now() - _time) / 1m` | A number, here minutes |
+| `tonumber(now() - _time)` | The seconds, as a number |
 
-`where` keeps a row only when its condition is true, so a row whose condition is null is dropped. Test for null on purpose with `isnull()`, `isnotnull()` or `coalesce()`.
+A length is compared with a length: `> 5m` and not `> 300`.
 
-{% code title="Windows Data View | records that are not application crashes" %}
+{% code title="Windows Data View | how long events take to arrive" %}
+```strikeql
+metadata.log_source = "System"
+| eval delay = _arrived - _time
+| stats avg(delay) AS average, max(delay) AS longest by device.hostname
+```
+{% endcode %}
+
+## Conditions
+
+Every comparison of [Operators](operators.md) works here too, with `AND`, `OR`, `NOT` and brackets. The right side can be another field.
+
+{% code title="Windows Data View | events that took more than a minute to arrive" %}
+```strikeql
+metadata.log_source = "System"
+| where _arrived - _time > 1m AND NOT metadata.event_code IN (6005, 6006)
+| stats count by device.hostname
+```
+{% endcode %}
+
+* One comparison stands at a time. Write `a < b AND b < c`, and not `a < b < c`.
+* Capitals do not matter when you compare with a written text. They matter between two fields.
+* A list fits when one of its items does. `all(field, condition)` asks for every item. See [Multivalue functions](../functions/multivalue.md).
+
+## Functions
+
+`name(value, value)` calls a [function](../functions/README.md). Optional values can be given by name: `round(share, precision = 1)`.
+
+`count`, `sum` and the other functions that work over many rows stand in `stats` and the commands like it. In `where` and `eval` they are refused: name the result in `stats` first, then use the name.
+
+{% code title="Windows Data View | count first, then compare" %}
+```strikeql
+metadata.log_source = "System" AND severity_id IN (4, 5)
+| stats count AS errors by device.hostname
+| where errors > 100
+```
+{% endcode %}
+
+## Missing values
+
+A row without a value for a field has nothing there.
+
+| With a missing value | The result |
+| --- | --- |
+| A comparison, such as `a = 1` or `a > b` | False |
+| `NOT a = 1` | True |
+| Arithmetic, such as `a + 1` | Nothing |
+| A function, such as `lower(a)` | Nothing |
+| `NOT` in front of a function that gives nothing, such as `NOT is_internal_ip(a)` | Nothing, and `where` leaves the row out |
+
+`where` keeps the rows whose condition is true. To ask for a missing value:
+
+| Function | True when |
+| --- | --- |
+| `isnull(field)` | The field has no value |
+| `isnotnull(field)` | The field has one |
+| `isabsent(field)` | The record has no such field |
+| `isnothing(field)` | The record has the field, and says that it holds nothing |
+
+`field = ""` asks for an empty text, which is a value. `coalesce(a, b, "none")` gives the first value that is there.
+
+{% code title="Windows Data View | records of the Application log that name no program" %}
 ```strikeql
 metadata.log_source = "Application"
 | where isnull(unmapped.EventData.AppName)
@@ -140,26 +146,14 @@ metadata.log_source = "Application"
 ```
 {% endcode %}
 
-## Comparisons with several values
-
-When a cell holds several values, a comparison with one value is true when any of them matches: `values = "x"` is true when one item equals `"x"`. Use `all(field, condition)` when every item must match, and `any(field, condition)` to say on purpose that one is enough. See [Multivalue functions](../functions/multivalue.md).
-
-## Type checks
-
-The editor checks the types of every expression before the query runs:
-
-* A `where` condition must be true or false.
-* A function argument of the wrong type is refused.
-* An expression can nest up to 32 levels and hold up to 4,096 parts.
-
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| A `where` that should match returns no rows | A text field is compared with a number, such as `metadata.event_code = "7040"` | Quote the value: `metadata.event_code = "7040"`, or use `tonumber()` |
-| unknown function 'lowercase' | The function name does not exist | Use the name the hint suggests, here `lower` |
-| A message that an aggregate is used outside stats | `count()`, `dc()` or another aggregate stands in `eval` or `where` | Summarize in `stats` or `eventstats`, then use the result column |
-| A message that the argument has the wrong type | A function received text where it needs a number, or the other way round | Convert the value with `tonumber()` or `tostring()` |
+| `where` keeps nothing, and a note says that no record has the field | A text stands without quotes, or a field name is misspelled | Put the text in quotes, or take the suggested name |
+| A message that there is no such function | The name is misspelled | Take the suggested name, or look it up in [Functions](../functions/README.md) |
+| A message that `count` counts over many rows | A function of `stats` stands in `where` or `eval` | Count in `stats` first |
+| A note that values were passed over | Some records hold a text where the calculation needs a number | `typeof(field)` shows what they hold. Take the number out with [rex](../commands/rex.md) |
 
 ## Next steps
 

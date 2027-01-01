@@ -1,57 +1,51 @@
 ---
-description: "Choose which Indexes a StrikeQL query reads, with Data Views, the from and search source head, and _index filters."
+description: "Choose which Indexes a StrikeQL query reads: the Data View beside it, from at its beginning, or a condition on _index."
 tags: [StrikeQL, Syntax, Data View, Index]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-24"
+updatedAt: "2027-01-01"
 ---
 
 # Sources
 
-A query reads records from Indexes. An **Index** is a named store on the Indexers, such as `windows` or `metrics`. A **Data View** is a saved selection of Indexes; the Console sends the Indexes of the selected Data View with the query. Three things decide what a query reads.
+A query reads records from Indexes. An **Index** is a named store for records, such as `windows` or `metrics`. A **Data View** is a saved selection of Indexes.
 
-| What | Example | Effect |
+| What | Example | What it does |
 | --- | --- | --- |
-| Data View | **Windows** selected in **Discover** | The Indexes the query may read |
-| `from` or `search` at the start of the filter | `from index=windows` | Narrows the query to the named Indexes |
-| `_index` in the filter | `_index = "windows"` | Keeps the records of one Index, record by record |
+| Data View or Indexes | **Windows**, chosen in **Discover** | The Indexes that the query can read |
+| `from` at the beginning | `from index=windows` | Keeps the named Indexes of them |
+| `_index` in a condition | `_index = "win*"` | The same, also with wildcards, `OR` and `NOT` |
 
-## Data Views that Atlas ships
+What you may read is decided by your role. An Index that your role does not include is never searched.
+
+## Data Views that Atlas brings
 
 | Data View | Indexes | What it holds |
 | --- | --- | --- |
-| **Platform Logs** | `internal` | Logs and query activity of the PolarStrike components |
-| **Metrics** | `metrics` | Health samples from Nodes and Indexers |
-| **Audit** | `audit` | The audit trail of actions in the Consoles |
-| **Everything** | `*` | Every Index you are allowed to read |
+| **Platform Logs** | `internal` | What the parts of PolarStrike write about their work |
+| **Metrics** | `metrics` | Health records of the Control Plane, the Nodes and the Indexers |
+| **Audit** | `audit` | Who did what in the Consoles, and who searched which data |
+| **Everything** | `*` | Every Index that you may read |
 
-Each pack adds its own Data View for its Index. The Windows pack adds **Windows** for the `windows` Index, for example. An installation can give a pack Index another name, so check the Data View list in **Discover**.
+Each pack adds a Data View for its Index. The Windows pack adds **Windows** for the Index `windows`. An installation can give the Index of a pack another name, so look at the list in **Discover**.
 
-## The from and search source head
+## Name the Indexes in the query
 
-`from` names the Indexes of the query at the start of the filter. `search` means the same.
+`from` stands at the beginning of a query, and of a search in square brackets. `search` means the same.
 
-{% code title="Syntax | the from and search source head" %}
-```strikeql
-from index=<name> [index=<name> ...] [view=<name> ...] [earliest=<time>] [latest=<time>] [<filter>]
+{% code title="Syntax | from, in front of the filter" %}
+```text
+from index=<name>[, index=<name> ...] [view="<name>"] [<filter>]
 ```
 {% endcode %}
 
-* Separate the parts with spaces or commas. After a comma, only another `index=` or `view=` may follow.
-* You may put a name in single or double quotes; the quotes are removed.
-* Each part may appear once.
-* An `index=` name must be the exact name of an Index, not a pattern.
-* Every `index=` name must be inside the Data View that the Console sent. A name outside it is refused; it is never dropped quietly.
-* `view=` names a Data View, and the Control Plane turns it into Indexes before the query runs. In **Discover**, select the Data View instead of writing `view=`.
-* `from` works only at the start of a query or of a subsearch.
-
-{% code title="Everything Data View | read only the windows and metrics Indexes" %}
+{% code title="Everything Data View | two Indexes" %}
 ```strikeql
-from index=windows, index=metrics earliest=now-4h *
+from index=windows, index=metrics *
 | stats count by _index
 ```
 {% endcode %}
 
-{% code title="Everything Data View | a source head inside a subsearch" %}
+{% code title="Everything Data View | another Index in a subsearch" %}
 ```strikeql
 from index=windows *
 | stats count AS records by _index
@@ -62,33 +56,51 @@ from index=windows *
 ```
 {% endcode %}
 
+* `index=` takes the exact name. For a pattern write `_index = "win*"` as a condition.
+* `view="Windows"` stands for the Indexes of that Data View.
+* Several Indexes are searched together, as one.
+
+{% hint style="warning" %}
+`index=windows` without `from` in front of it asks for a field named `index`. Write `from index=windows` or `_index = "windows"`.
+{% endhint %}
+
 ## The _index field
 
-After the source is chosen, `_index` is an ordinary field. Use it to split or filter results by Index.
+Every record knows its Index. `_index` works in every condition and every command.
 
 {% code title="Everything Data View | records per Index and severity" %}
 ```strikeql
 *
-| stats count by _index, _severity
+| stats count by _index, severity
 | sort -count
 ```
 {% endcode %}
 
-{% hint style="info" %}
-`index=windows` written later in the filter, without `from` in front of it, compares a document field named `index`. It does not choose a source. Use `_index = "windows"` to filter on the Index.
-{% endhint %}
+{% code title="Everything Data View | every Index but two" %}
+```strikeql
+NOT _index IN ("metrics", "audit") error
+| stats count by _index
+```
+{% endcode %}
+
+A query that names its Index is the fastest: the others are not opened.
+
+## Indexes of other technologies
+
+One search reads the Indexes of one technology. The Indexes of Atlas are searched together, and those of Forecast are searched together in Forecast. A pattern such as `*` covers the Indexes of Atlas in Atlas, and a note beside the answer names the Indexes that were left out. See [StrikeQL across technologies](../../products.md).
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| A message that the Index is outside the request scope | `from index=` names an Index that the selected Data View does not include, or that your role cannot read | Select a Data View that includes it, such as **Everything**, or ask for access |
-| Data View source selection requires Control Plane resolution | `from view=` reached the Indexers without being turned into Indexes | Select the Data View in the Console instead of writing `view=` |
-| A message that the source head is not allowed here | `from` stands after the first `\|` | Move `from` to the start of the query or of the subsearch |
+| **None of your roles may read these Indexes.** | Your role does not include the Index | Ask an administrator to add your role in the [Indexer Policy](/docs/atlas/data-management/indexers.md) |
+| **There is no Data View with the name …** | `view=` names a Data View that does not exist | Choose the Data View beside the query, and take `view=` out |
+| **One search reads the Indexes of one technology.** | The query names Indexes of two technologies | Write one search for each |
+| A message that `from` is no command | `from` stands behind a `\|` | Move it to the beginning of the query or of the subsearch |
 
 ## Next steps
 
 * [Fields](../fields.md)
 * [Time ranges](time-ranges.md)
-* [from and search](../commands/from.md)
+* [from](../commands/from.md)
 * [StrikeQL across technologies](../../products.md)

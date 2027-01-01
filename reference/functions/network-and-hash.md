@@ -1,69 +1,74 @@
 ---
-description: "Test and shape IP addresses, and hash and measure values, in StrikeQL with cidrmatch, is_internal_ip, mask_ip, sha256, entropy and more."
+description: "Ask about IP addresses, and make hashes of values, in StrikeQL with cidrmatch, is_internal_ip, mask_ip, sha256, entropy and more."
 tags: [StrikeQL, Functions, Network, Hash]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Network and hash functions
 
-The network functions work on IP addresses, given as text or as `ip` values. The hash functions and `entropy` work on the UTF-8 bytes of any value.
+## Addresses
 
-## Reference
+They take an IPv4 or an IPv6 address, also as a text. Of a list, one address that fits is enough.
 
-| Signature | Returns | What it does | Example |
-| --- | --- | --- | --- |
-| `cidrmatch(cidr: string, ip: ip\|string)` | bool | True when the address is inside the IPv4 or IPv6 range. An IPv4 address and an IPv6 range, or the other way round, give false. Invalid input gives false. | `cidrmatch("10.0.0.0/8", address)` |
-| `is_internal_ip(ip: ip\|string)` | bool | True for private IPv4 addresses (RFC 1918), loopback and link-local addresses, and for IPv6 loopback, unique local (`fc00::/7`) and link-local (`fe80::/10`) addresses | `is_internal_ip(address)` |
-| `isvalidip(ip: ip\|string)` | bool | True for a valid IPv4 or IPv6 address | `isvalidip(address)` |
-| `isipv6(ip: ip\|string)` | bool | True for a valid IPv6 address | `isipv6(address)` |
-| `ipv4_to_int(ip: ip\|string)` | int | The IPv4 address as a whole number from 0 to 4,294,967,295. Other input gives null. | `ipv4_to_int(address)` |
-| `mask_ip(ip: ip\|string, bits: int)` | string | The network address of `ip/bits`: 0 to 32 bits for IPv4, 0 to 128 for IPv6 | `mask_ip(address, 24)` |
-| `sha256(value: any)` | string | The SHA-256 hash of the text, in hexadecimal | `sha256(script.script_content)` |
-| `sha1(value: any)` | string | The SHA-1 hash, in hexadecimal | `sha1(script.script_content)` |
-| `sha512(value: any)` | string | The SHA-512 hash, in hexadecimal | `sha512(script.script_content)` |
-| `md5(value: any)` | string | The MD5 hash, in hexadecimal. Use it only to match old indicator lists. | `md5(script.script_content)` |
-| `entropy(value: any)` | float | How random the bytes are (Shannon entropy), from 0 to 8 bits per byte | `entropy(script.script_content)` |
+| Function | What it gives | Example |
+| --- | --- | --- |
+| `cidrmatch(network, ip)` | True when the address lies in the network. The same as `ip IN 10.0.0.0/8` | `cidrmatch("10.0.0.0/8", src_endpoint.ip)` |
+| `is_internal_ip(ip)` | True for private addresses, for the computer itself, and for addresses that are reached without a router | `is_internal_ip(src_endpoint.ip)` |
+| `isvalidip(ip)` | True when it is an address | `isvalidip(field)` |
+| `isipv6(ip)` | True for an IPv6 address | `isipv6(src_endpoint.ip)` |
+| `mask_ip(ip, bits)` | The first address of the network of this size | `mask_ip(src_endpoint.ip, 24)` |
+| `ipv4_to_int(ip)` | An IPv4 address as a number | `ipv4_to_int(src_endpoint.ip)` |
 
-{% hint style="danger" %}
-MD5 and SHA-1 are broken as security controls. Use them only to match indicators that a list gives in those formats.
+{% hint style="info" %}
+`NOT is_internal_ip(src_endpoint.ip)` leaves out rows without an address, because the function has no result there.
+{% endhint %}
+
+## Hashes
+
+| Function | What it gives |
+| --- | --- |
+| `sha256(value)`, `sha512(value)` | The hash of the text, in hexadecimal |
+| `sha1(value)`, `md5(value)` | The same with the older methods. Use them only to compare with lists that hold such hashes |
+| `entropy(value)` | How random the text is, in bits for each byte, from 0 to 8. Names made by a machine and packed data have a high number |
+
+{% hint style="warning" %}
+MD5 and SHA-1 protect nothing any more: somebody can make two files with the same hash.
 {% endhint %}
 
 ## Examples
 
-{% code title="Any Data View | test addresses against ranges" %}
+{% code title="Any Data View | look at three addresses" %}
 ```strikeql
-*
 | makeresults
-| eval address = mvappend("10.20.30.40", "192.0.2.15", "fe80::1")
+| eval address = split("10.20.30.40,192.0.2.15,fe80::1", ",")
 | mvexpand address
-| eval internal = is_internal_ip(address), in_ten = cidrmatch("10.0.0.0/8", address), ipv6 = isipv6(address), network = mask_ip(address, 24)
-| fields address, internal, in_ten, ipv6, network
+| eval internal = is_internal_ip(address), ipv6 = isipv6(address), network = mask_ip(address, 24)
+| fields address, internal, ipv6, network
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the same script block run on several hosts" %}
+{% code title="Windows Data View | sign-ins by network" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-| eval block_hash = sha256(script.script_content)
-| stats count, dc(device.hostname) AS hosts, first(script.script_content) AS script by block_hash
+metadata.event_code = 4624 AND src_endpoint.ip = *
+| eval network = mask_ip(src_endpoint.ip, 24)
+| stats count, dc(user.name) AS users by network
 | sort -count
-| head 10
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the script blocks that look most random" %}
+{% code title="Windows Data View | the same script on many hosts" %}
 ```strikeql
-metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = "4104"
-| eval block_entropy = round(entropy(script.script_content), 2)
-| sort -block_entropy
-| fields @timestamp, device.hostname, block_entropy, script.script_content
+metadata.log_source = "Microsoft-Windows-PowerShell/Operational" AND metadata.event_code = 4104
+| eval hash = sha256(script.script_content)
+| stats count, dc(device.hostname) AS hosts, first(script.script_content) AS script by hash
+| sort -hosts
 | head 10
 ```
 {% endcode %}
 
 ## Next steps
 
+* [Addresses and networks](../syntax/operators.md#addresses-and-networks)
 * [iplocation](../commands/iplocation.md)
-* [Operators](../syntax/operators.md)
 * [String functions](string.md)

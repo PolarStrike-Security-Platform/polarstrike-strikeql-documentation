@@ -1,36 +1,28 @@
 ---
-description: "Keep the first or last rows of a result with the StrikeQL head and tail commands."
+description: "Keep the first or the last rows with the StrikeQL head and tail commands."
 tags: [StrikeQL, Commands, head, tail, limit]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # head and tail
 
-`head` keeps the first rows and `tail` keeps the last rows, in their current order. `limit` is another name for `head`.
+`head` keeps the first rows, and `tail` keeps the last ones. `limit` is the same as `head`.
 
 ## Syntax
 
 {% code title="Syntax | the head and tail commands" %}
-```strikeql
+```text
 | head <n>
 | tail <n>
 ```
 {% endcode %}
 
-## Arguments
-
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<n>` | Yes | How many rows to keep: one whole number, 0 or more. Anything else is refused. |
-
-## How it works
-
-Both depend on the order of the rows they receive. Put `sort` before them to get the same result every time.
+`<n>` is how many rows stay. Both go by the order of the rows, so put a `sort` before them. Records without a `sort` come newest first.
 
 ## Examples
 
-{% code title="Windows Data View | the ten Application providers with the most errors" %}
+{% code title="Windows Data View | the ten providers with the most errors" %}
 ```strikeql
 metadata.log_source = "Application" AND severity_id = 4
 | stats count AS errors by metadata.log_provider
@@ -39,24 +31,26 @@ metadata.log_source = "Application" AND severity_id = 4
 ```
 {% endcode %}
 
-{% code title="Audit Data View | the 50 newest audit events" %}
+{% code title="Audit Data View | the fifty newest records" %}
 ```strikeql
 *
-| sort -@timestamp
-| limit 50
-| fields @timestamp, event.action, event.outcome
+| head 50
+| fields _time, event.action, event.outcome, actor.name
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the five oldest PowerShell engine starts in the time range" %}
+{% code title="Windows Data View | the five oldest starts of PowerShell in the time range" %}
 ```strikeql
-metadata.log_source = "Windows PowerShell" AND metadata.event_code = "400"
-| sort -@timestamp
+metadata.log_source = "Windows PowerShell" AND metadata.event_code = 400
+| sort -_time
 | tail 5
 ```
 {% endcode %}
 
+`head` right behind the filter is fast: the search ends as soon as it has enough records.
+
 ## Next steps
 
 * [sort](sort.md)
+* [top and rare](top-and-rare.md)
 * [dedup](dedup.md)

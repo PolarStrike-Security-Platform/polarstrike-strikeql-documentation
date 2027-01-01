@@ -1,17 +1,28 @@
 ---
-description: "Write the filter of a StrikeQL query with free text, field:value matches, exact matches and the match-all wildcard."
+description: "Write the filter of a StrikeQL query: free words, phrases, a word inside one field, whole values, and every record."
 tags: [StrikeQL, Syntax, Search]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Search
 
-Every query starts with a filter: the part before the first `|`. It decides which records the Indexers read before any command runs. An empty filter, or a lone `*`, matches every record in the selected time range and Data View.
+A query starts with its filter: everything before the first `|`. The filter decides which records the query works on. An empty filter, or `*` alone, takes every record of the chosen Data View and time range.
 
-## Free text
+| You write | It finds |
+| --- | --- |
+| `denied` | Records that hold the word `denied` in any value |
+| `"access denied"` | The two words, side by side and in this order |
+| `message:denied` | The word `denied` in the field `message` |
+| `status = failure` | Records whose `status` is `failure`, as a whole |
+| `user.name = "svc_*"` | Values that begin with `svc_` |
+| `src_endpoint.ip = 10.0.0.0/8` | Addresses inside the network |
+| `user.name = *` | Records that have a `user.name` |
+| `*` | Every record |
 
-A word, or a double-quoted phrase, with no operator after it is free text. It matches when the text appears anywhere in the record, ignoring letter case. On Atlas Indexes free text searches the message, the severity and every field value, including values inside lists and nested objects.
+## Free words
+
+A word without a field is looked for in every value of the record: in all fields, in every item of a list, and in the original event where it is kept. Names of fields are not searched.
 
 {% code title="Windows Data View | one word anywhere in the record" %}
 ```strikeql
@@ -19,51 +30,76 @@ SecurityCenter
 ```
 {% endcode %}
 
-{% code title="Windows Data View | a quoted phrase is one free-text term" %}
+Several words must all be in the record, in any order and in any field. Words in quotes stand side by side, in this order.
+
+{% code title="Windows Data View | a phrase, and a word anywhere" %}
 ```strikeql
-"Windows Error Reporting"
+"Windows Error Reporting" msedge
 ```
 {% endcode %}
 
-Words side by side must all match, so `powershell engine` finds records that contain both words.
+### What counts as a word
+
+A search finds whole words. A word ends at every sign that is no letter and no digit, such as a space, `.`, `-`, `_`, `/` or `\`. A capital inside a value and a change between letters and digits also begin a word, so the parts of `PowerShell` and `EventID4624` are found as well.
+
+| You write | The value | Found |
+| --- | --- | --- |
+| `shell` | `PowerShell.exe` | Yes: the capital begins a word |
+| `shell` | `powershell.exe` | No: `shell` stands inside a word |
+| `*shell*` | `powershell.exe` | Yes: `*` looks inside words |
+| `powershell.exe` | `C:\Windows\PowerShell.exe /c` | Yes |
+| `cmd.exe` | `MyCmd.exe` | No |
+| `4624` | `EventID4624` | Yes |
+| `4624` | `14624` | No |
+| `10.0.0.1` | `from 10.0.0.1:443` | Yes |
+| `10.0.0.1` | `210.0.0.11` | No |
+| `"access denied"` | `access was denied` | No |
+
+Capitals never matter in what you write: `POWERSHELL.EXE` finds the same as `powershell.exe`. To look at capitals, write `CASE(Denied)`. See [Values and quoting](values-and-quoting.md#capitals).
 
 ## Field match with a colon
 
-`field:value` is the most common clause. What it matches depends on the stored value.
+`field:word` is a free word that is looked for in one field. The rules are the same.
 
-| Stored value | Rule | Matches | Does not match |
-| --- | --- | --- | --- |
-| Text | The value appears in the text, ignoring case | `metadata.log_provider:powershell` matches `PowerShell` and `Microsoft-Windows-PowerShell` | `metadata.log_source:systems` does not match `System` |
-| Number | Equal by value, when both sides are numbers | `metadata.event_code:4104` matches `4104` | `metadata.event_code:410` does not match `4104` |
-| Any, value with `*` or `?` | A wildcard pattern over the whole value, ignoring case | `metadata.log_source:*PowerShell*` | `metadata.log_source:PowerShell*` does not match `Windows PowerShell` |
-| Any, value `*` | The field is present | `script.script_content:*` | |
-| IP address, value is a CIDR block | The address is inside the block | `src_endpoint.ip:127.0.0.0/8` | |
-
-{% code title="Windows Data View | PowerShell script blocks, written with colon matches" %}
+{% code title="Windows Data View | script blocks with the word invoke" %}
 ```strikeql
-metadata.log_source:PowerShell metadata.event_code:4104
+metadata.event_code = 4104 AND script.script_content:invoke
 ```
 {% endcode %}
 
-{% hint style="warning" %}
-A colon match on text finds the value anywhere inside the text. `metadata.log_provider:power` also matches `Microsoft-Windows-PowerShell`. Use `=` for the whole value, `STARTSWITH` for the start of it, or a regular expression with `\b` for a whole word.
-{% endhint %}
+Brackets hold several words for one field. Inside them, words side by side must all be there, and `OR` and `NOT` work as everywhere.
 
-## Exact match
+| You write | It finds |
+| --- | --- |
+| `message:denied` | The word `denied` in `message` |
+| `message:"access denied"` | The two words side by side in `message` |
+| `message:(access denied)` | Both words in `message`, in any order |
+| `message:(denied OR refused)` | One of the words in `message` |
+| `message:(access NOT denied)` | `access` without `denied` in `message` |
+| `message:access denied` | `access` in `message`, and `denied` anywhere in the record |
+| `message:*` | Records that have a `message` |
 
-`field = value` (also written `field == value`) matches the whole value, ignoring letter case. Numbers compare by value. A value that contains `*` or `?` is a wildcard pattern over the whole value.
+For a number, a time, an address and a network, `:` and `=` are the same: `severity_id:4` finds what `severity_id = 4` finds.
 
-{% code title="Windows Data View | an exact channel and event ID" %}
+A value that holds a colon stands in quotes, such as `message:"12:30:05"`. An address needs none: `src_endpoint.ip:fe80::1`.
+
+## Whole values
+
+`field = value` compares the whole value. Capitals do not matter. `*` stands for any number of signs and `?` for one.
+
+{% code title="Windows Data View | one log and one event ID" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
+metadata.log_source = "System" AND metadata.event_code = 7040
 ```
 {% endcode %}
 
-`field != value` (also written `field <> value`) is the opposite. It also matches records that do not have the field. See [Boolean logic](boolean-logic.md#missing-fields).
+`field != value` finds records that have the field with another value. Records without the field are not found by it. See [Boolean logic](boolean-logic.md#missing-fields).
 
-## Match all records
+[Operators](operators.md) lists every other comparison: ranges, lists, regular expressions, networks and values from another search.
 
-`*` on its own matches every record. Use it in front of a pipeline that only counts or summarizes:
+## Every record
+
+`*` takes every record. Write it in front of a command that counts or sums up:
 
 {% code title="Everything Data View | records per Index" %}
 ```strikeql
@@ -72,19 +108,24 @@ metadata.log_source = "System" AND metadata.event_code = "7040"
 ```
 {% endcode %}
 
-## Reserved words
+`makeresults` and `inputlookup` bring rows of their own, so a query can begin with them and without a filter: `| inputlookup windows_laps_password_properties`.
 
-`AND`, `OR`, `NOT`, `IN`, `TO`, `LIKE`, `STARTSWITH`, `ENDSWITH`, `CONTAINS` and `BETWEEN` cannot be field names in the filter. To search a field that has one of these names, put the name in single quotes: `'IN':value`.
+## Words that have a meaning
 
-At the very start of the filter, `earliest=` and `latest=` set the time window, and `from`, `search` and `retrieve` choose a source. See [Time ranges](time-ranges.md) and [Sources](sources.md).
+`AND`, `OR` and `NOT` in capitals are operators. To search for such a word, put it in quotes: `"NOT" found`. Written small they are ordinary words, so `user and admin` looks for three words.
+
+{% hint style="warning" %}
+A small `and`, `or` or `not` beside a comparison is refused, because nearly always the operator was meant: write `status = failure OR status = denied`.
+{% endhint %}
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| reserved word used as a field | A field is named like a keyword, such as `IN` | Put the field name in single quotes: `'IN':value` |
-| A search returns far more records than expected | A colon match on text finds the value anywhere inside the text | Use `=` for the whole value |
-| A negated clause returns records from other channels | `!=` and `NOT` also match records that lack the field | Add the channel, or `_exists_:field`, beside the negation |
+| A word you can see in a record is not found | It stands inside a longer word, such as `shell` in `powershell` | Put a `*` on both sides: `*shell*` |
+| `=` finds nothing, although the word is there | `=` compares the whole value | Use `message:denied`, or `message = "*denied*"` |
+| A search finds records you did not want | The word stands in another field | Name the field: `message:denied` |
+| A search for a word finds no field of that name | Free words look at values only | Write `password = *` for records with the field. [fieldnames](../commands/fieldnames.md) lists all fields of the records |
 
 ## Next steps
 

@@ -1,44 +1,28 @@
 ---
-description: "Check that you have an Index with data, a Data View and the permissions you need before you write StrikeQL."
+description: "Check that you have data, a Data View and the permissions you need before you write StrikeQL."
 tags: [StrikeQL, Prerequisites]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-24"
+updatedAt: "2027-01-01"
 ---
 
 # Before you begin
 
-StrikeQL reads the records that Indexers keep. You write a query in a Console, the Control Plane checks it, and the Indexers that hold your Indexes run it. Check each item below before you start.
+You need data to search, and the right to see it. This page shows how to check both in a minute.
 
 ## What you need
 
 | You need | Why | Read |
 | --- | --- | --- |
-| Access to Atlas | **Discover**, dashboards, saved searches and Detection Rules are where you write most StrikeQL | [Discover](/docs/atlas/analytics/discover.md) |
-| A connected Indexer | Indexers keep the Indexes and run every query. Without one, a query has nothing to read. | [Indexers](/docs/atlas/data-management/indexers.md) |
-| An Index that receives data | A query reads the records of Indexes. A pack creates its own Index: the Windows pack writes to `windows`. Atlas also has `internal`, `metrics` and `audit` for what the platform writes about itself. | [Indexes](/docs/atlas/data-management/indexes.md) |
-| A Data View | A Data View names the Indexes a search reads. **Discover** searches the Data View you pick. The Windows pack brings the **Windows** Data View, and Atlas brings **Platform Logs**, **Metrics**, **Audit** and **Everything**. | [Data Views](/docs/atlas/data-management/data-views.md) |
-| The `discover:read` permission | It lets you search in **Discover**, export results and read **Query History** | [Permissions](/docs/atlas/reference/permissions.md) |
-
-## Who can do what
-
-| You want to | Permission |
-| --- | --- |
-| Search in **Discover**, explain a search, export results, read query history | `discover:read` |
-| Run a query that ends in `collect` or `outputlookup` | `indexes:manage` |
-| Read, and create or change, saved searches | `logs:read`, `logs:saved_searches:manage` |
-| Read, and create or change, dashboards | `dashboards:read`, `dashboards:manage` |
-| Read, and create or change, Detection Rules | `detection_rules:read`, `detection_rules:manage` |
-| Try a Detection Rule query before you save it | `detection_rules:test` |
-
-{% hint style="info" %}
-Field names come from the pack that parsed the data. The examples in this space use the fields of the Windows pack, such as `metadata.log_source` and `metadata.event_code`, and the fields of the PolarStrike components in the Atlas Data Views, such as `host.cpu_percent`. **Available fields** in **Discover** lists the fields your data has.
-{% endhint %}
+| Access to Atlas with `discover:read` | You write most StrikeQL in **Discover** | [Discover](/docs/atlas/analytics/discover.md) |
+| A connected Indexer | It keeps your data and answers your queries | [Indexers](/docs/atlas/data-management/indexers.md) |
+| An Index with data | A pack makes its own: the Windows pack writes to `windows`. `internal`, `metrics` and `audit` are always there | [Indexes](/docs/atlas/data-management/indexes.md) |
+| A Data View | It names the Indexes that a search reads. **Platform Logs**, **Metrics**, **Audit** and **Everything** are always there, and packs bring theirs | [Data Views](/docs/atlas/data-management/data-views.md) |
 
 ## Check your access
 
 1. Open Atlas and go to **Discover**.
-2. In **Data view**, pick a Data View with data, such as **Windows**.
-3. Type the query below in the search bar and select **Search**.
+2. In **Data view**, pick one with data, such as **Windows**.
+3. Type this query and select **Search**.
 
 {% code title="Windows Data View | check that you can search" %}
 ```strikeql
@@ -47,7 +31,32 @@ Field names come from the pack that parsed the data. The examples in this space 
 ```
 {% endcode %}
 
-A table with one row for each channel means you can search the Index. If you see **No events match this search**, widen the time range or pick another Data View.
+A table with one row for each log means that everything is in place. When you have no Windows data, pick **Everything** and run this one:
+
+{% code title="Everything Data View | which Indexes have data" %}
+```strikeql
+*
+| stats count AS records, latest(_time) AS newest by _index
+```
+{% endcode %}
+
+When nothing is found, choose a longer time range. When a message says that you may not read, ask an administrator to add your role.
+
+## Who can do what
+
+| You want to | Permission |
+| --- | --- |
+| Search in **Discover**, export, read **Query History** | `discover:read` |
+| Write with `collect` or `outputlookup` | `indexes:manage`, called **Manage Indexes** |
+| Read saved searches, and change them | `logs:read`, `logs:saved_searches:manage` |
+| Read dashboards, and change them | `dashboards:read`, `dashboards:manage` |
+| Read Detection Rules, and change them | `detection_rules:read`, `detection_rules:manage` |
+
+Which Indexes, records and fields you see depends on your roles too. See [Permissions](/docs/atlas/reference/permissions.md).
+
+{% hint style="info" %}
+The examples use the fields of the Windows pack, such as `metadata.event_code`, and the metrics of the platform, such as `host.cpu_percent`. With other data, take its fields: **Available fields** in **Discover** lists them.
+{% endhint %}
 
 ## Next steps
 

@@ -2,34 +2,30 @@
 description: "Turn rows into columns with the StrikeQL transpose command."
 tags: [StrikeQL, Commands, transpose]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # transpose
 
-`transpose` turns the first rows into columns. Each column of the input becomes a row.
+`transpose` turns a table: the first rows become columns, and each column becomes a row. It makes a wide result with few rows easy to read.
 
 ## Syntax
 
 {% code title="Syntax | the transpose command" %}
-```strikeql
-| transpose [<limit>]
+```text
+| transpose [<n>]
 ```
 {% endcode %}
 
-## Arguments
+`<n>` is how many rows are turned, 5 if you write none.
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `<limit>` | No | `5` | How many rows become columns |
+## What it gives
 
-## Output
-
-A `column` column with the names of the input columns, then one column for each row, named `row 1`, `row 2` and so on.
+The column `column` with the names of the columns from before, and then `row 1`, `row 2` and so on with their values.
 
 ## Examples
 
-{% code title="Windows Data View | a one-row summary, shown top to bottom" %}
+{% code title="Windows Data View | one row, from top to bottom" %}
 ```strikeql
 metadata.log_source = "System"
 | stats count AS events, dc(metadata.event_code) AS event_ids, dc(metadata.log_provider) AS providers, dc(device.hostname) AS hosts
@@ -37,7 +33,7 @@ metadata.log_source = "System"
 ```
 {% endcode %}
 
-{% code title="Windows Data View | the three busiest channels side by side" %}
+{% code title="Windows Data View | the three busiest logs side by side" %}
 ```strikeql
 *
 | stats count AS events, dc(metadata.event_code) AS event_ids, dc(metadata.log_provider) AS providers by metadata.log_source
@@ -49,4 +45,4 @@ metadata.log_source = "System"
 ## Next steps
 
 * [untable and xyseries](untable-and-xyseries.md)
-* [fields and table](fields.md)
+* [chart](chart.md)

@@ -1,97 +1,136 @@
 ---
-description: "Set the time window of a StrikeQL query with the time picker, earliest= and latest=, and relative times, and filter on time fields."
+description: "Choose the time range of a StrikeQL query, give a subsearch a range of its own, write relative times, set a time zone, and filter on the time of a record."
 tags: [StrikeQL, Syntax, Time]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-24"
+updatedAt: "2027-01-01"
 ---
 
 # Time ranges
 
-Every query runs over a time window. The window applies to the main time field of each Index.
+Every query reads the records of a time range. It goes by `_time`, the time at which the event happened. A record that came without a time has the time at which it was sent.
 
-| Index | Main time field |
+| You want to | Use |
 | --- | --- |
-| Atlas Indexes: `internal`, `metrics`, `audit`, every pack Index such as `windows`, and the Forecast Indexes | `@timestamp`: when the event happened |
-| Any other Index | `_ingest_at`: when the Indexer accepted the record |
+| Choose the time range of a search | The time range control beside the query |
+| Give a search in `[ ]` another range | `earliest=` and `latest=` in its filter |
+| Find records by their time | `_time = 2026-12-28`, `_time > -2h` |
+| Calculate with times | `now() - _time > 5m` behind a pipe |
 
-## Where the window comes from
+## Where the range is set
 
-| Source | Example | Notes |
-| --- | --- | --- |
-| The time picker of the Console | **Last 24 hours** in **Discover** | Sent with the query. You do not write it in the query text. |
-| `earliest=` and `latest=` at the start of the filter | `earliest=now-30m latest=now` | Written before the filter, after an optional `from` |
+In **Discover** you pick the range in the time range control. A Detection Rule has its lookback window, a dashboard its own control, and a report its period. The range stands beside the query and not in its text, so a saved query can be used with any range.
 
-When both are set, the query reads only the time they share: the later of the two starts and the earlier of the two ends. A window whose start comes after its end is refused.
+{% hint style="info" %}
+`earliest=` and `latest=` in the main query are refused in Atlas, because two ranges for one search would leave open which one counts. Take them out and use the time range control.
+{% endhint %}
 
-{% code title="Windows Data View | the last 30 minutes, whatever the time picker says" %}
+## A range for a subsearch
+
+A search in square brackets reads the range of the main query. To compare with another time, write `earliest=` and `latest=` in its filter.
+
+{% code title="Windows Data View | event IDs of today that did not come up in the week before" %}
 ```strikeql
-earliest=now-30m latest=now metadata.log_source = "Windows PowerShell"
-```
-{% endcode %}
-
-{% code title="Everything Data View | yesterday, midnight to midnight UTC, on the windows Index" %}
-```strikeql
-from index=windows earliest=now-1d/d latest=now/d metadata.log_source = "System"
-| stats count by metadata.event_code
+metadata.log_source = "System" AND NOT metadata.event_code IN [
+    metadata.log_source = "System" earliest=-8d latest=-1d
+    | stats count by metadata.event_code
+    | fields metadata.event_code
+  ]
+| stats count by metadata.log_provider, metadata.event_code
 | sort -count
 ```
 {% endcode %}
 
-{% hint style="info" %}
-At the start of the filter, `earliest` and `latest` are time keywords, never field names. Each may appear once. To filter on a document field that is really named `earliest`, put the name in single quotes: `'earliest':value`.
-{% endhint %}
+* `earliest=` is part of the range, `latest=` is not. So `earliest=2026-12-27 latest=2026-12-28` is exactly one day.
+* When one of the two is missing, it comes from the main query.
+* They stand beside the other conditions, not behind an `OR` and not inside brackets.
+* A range that can never hold anything is refused, such as one that ends before it begins.
 
-## Time expressions
+## Times in a query
 
-| Form | Example | Meaning |
-| --- | --- | --- |
-| `now` | `now` | The moment the query was evaluated |
-| `now` with offsets | `now-15m`, `now-7d`, `now+1h` | Add or subtract whole units |
-| `now` with rounding | `now/d`, `now-1d/d`, `now/w` | Round down to the start of the unit |
-| RFC 3339 | `2026-12-04T08:00:00Z`, `2026-12-04T09:00:00+01:00` | An exact moment |
-| Date | `2026-12-04` | Midnight UTC |
-| Date and time without a zone | `2026-12-04T08:00`, `2026-12-04T08:00:00` | Read as UTC |
-| Fixed moment with math | `2026-12-04T00:00:00Z\|\|+1d` | A fixed moment, `\|\|`, then offsets and rounding |
+| You write | It means |
+| --- | --- |
+| `now` | The moment at which the search started |
+| `-15m`, `-7d`, `now-1h` | So long before that moment |
+| `-1d@d` or `now-1d/d` | One day back, and then down to midnight |
+| `@w` | The beginning of this week, which is Monday |
+| `2026-12-28` | That day |
+| `2026-12-28T14:03` | That minute |
+| `2026-12-28T14:03:07Z`, `2026-12-28T15:03:07+01:00` | That second, with its zone |
+| `"2026-12-28 14:03"` | The same as with a `T`. The space needs quotes |
+| `1798466587` | Seconds since 1970 |
 
-Units: `s` seconds, `m` minutes, `h` or `H` hours, `d` days, `w` weeks, `M` months, `y` years. Month and year offsets follow the calendar. Rounding to `w` goes back to Monday 00:00 UTC.
+The units are `s`, `m` for minutes, `h`, `d`, `w`, `mon` for months, `q` for quarters and `y`. A capital `M` is refused, because it could be a minute or a month.
 
-Always start a relative time with `now`: `earliest=now-4h` works, `earliest=-4h` is refused. A time expression longer than 512 bytes, an unknown unit or an offset beyond the calendar is refused too. A query never falls back to a default window because its time expression was wrong.
+## Filter on the time of a record
 
-## Filter on time fields
+A time that you write short is a stretch: `2026-12-28` is the whole day.
 
-Compare a time field with an RFC 3339 time, or with a number of seconds since 1970-01-01 UTC. In the filter, put an RFC 3339 time in double quotes, because it contains `:`.
+| You write | It finds |
+| --- | --- |
+| `_time = 2026-12-28` | Everything of that day |
+| `_time >= 2026-12-28` | From the beginning of that day |
+| `_time > 2026-12-28` | After the end of that day |
+| `_time = [2026-12-24 TO 2026-12-26]` | Three whole days |
+| `_time > -2h` | The last two hours |
 
-{% code title="Windows Data View | System events in one day" %}
+{% code title="Windows Data View | System events of one day" %}
 ```strikeql
-metadata.log_source = "System" AND @timestamp:["2026-12-04T00:00:00Z" TO "2026-12-05T00:00:00Z"}
+metadata.log_source = "System" AND _time = 2026-12-04
 ```
 {% endcode %}
 
-In expressions you can add and subtract durations and times. See [Expressions](expressions.md#time-arithmetic) and [Time functions](../functions/time.md).
+Such a condition narrows the chosen time range and never widens it.
 
-{% code title="Windows Data View | service start type changes older than six hours" %}
+Behind a pipe, calculate with `now()` and a length of time:
+
+{% code title="Windows Data View | changed start types of services, older than six hours" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
-| where @timestamp < relative_time(now(), "-6h")
-| fields @timestamp, device.hostname, win_service.name, unmapped.EventData.param2, win_service.service_start_type
+metadata.log_source = "System" AND metadata.event_code = 7040
+| where _time < now() - 6h
+| fields _time, device.hostname, win_service.name, unmapped.EventData.param2, win_service.service_start_type
 ```
 {% endcode %}
 
-## Time buckets
+For a month, a quarter or a year write `relative_time(now(), "-1mon")`, because their length changes. See [Time functions](../functions/time.md) and [Calculate with times](expressions.md#time-arithmetic).
 
-`timechart` and `bin` group rows into fixed spans of time. A span is a positive number of seconds, or a number with a fixed unit: `ns`, `us`, `ms`, `s`, `m`, `h`, `d` or `w`. Months and years cannot be spans, because their length changes. See [timechart](../commands/timechart.md) and [bin](../commands/bin.md).
+## Time zone
+
+Days and times without a zone are read in UTC. To read them in another zone, write its name once, at the beginning of the query:
+
+{% code title="Windows Data View | events per day, with the days of Zurich" %}
+```strikeql
+_zone = "Europe/Zurich" metadata.log_source = "System"
+| timechart span=1d count
+```
+{% endcode %}
+
+The zone holds for the whole query: for written days and times, for `@d`, for spans of a day and longer, and for the text that `strftime` makes. Days, weeks, months and years follow its calendar, also when the clocks change. A note beside the answer says which zone was used.
+
+## Time spans
+
+`timechart` and `bin` put rows into spans of time:
+
+| Span | Cut at |
+| --- | --- |
+| `30s`, `5m`, `1h`, `24h` | Fixed lengths. Parts of a second are written `500ms` |
+| `1d`, `1w`, `1mon`, `1q`, `1y` | Midnight of the zone, and the calendar. A week begins on Monday |
+| `90` | So many seconds |
+
+See [timechart](../commands/timechart.md) and [bin](../commands/bin.md).
 
 ## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
-| invalid earliest time expression | A relative time without `now`, such as `earliest=-24h`, or an unknown unit | Start it with `now`: `earliest=now-24h` |
-| A message that the window is empty | The start of the window comes after its end | Swap the times, or widen the time picker |
-| The query returns nothing although data exists | The time picker and `earliest=` or `latest=` do not overlap | Widen the time picker so that it covers the times in the query |
+| **The time range is set beside this search. Take earliest= and latest= out of its text.** | The main query holds a range | Remove both and use the time range control |
+| A message about `M` | `M` could be a minute or a month | Write `m` or `mon` |
+| Records are missing at the edge of a day | The day was read in UTC | Put `_zone = "Europe/Zurich"` with your own zone at the beginning |
+| Nothing is found although the data is there | The time range control and a condition on `_time` have no time in common | Widen the range in the control |
+| A message that a length of time is no moment | A comparison with `_time` behind a pipe needs a moment | Write `_time > now() - 2h` |
 
 ## Next steps
 
 * [Sources](sources.md)
 * [Time functions](../functions/time.md)
-* [Fields](../fields.md)
 * [timechart](../commands/timechart.md)
+* [Fields](../fields.md)

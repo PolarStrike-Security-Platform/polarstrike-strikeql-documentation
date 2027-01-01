@@ -1,52 +1,43 @@
 ---
-description: "Add simple, weighted or exponential moving averages to a result with the StrikeQL trendline command."
+description: "Smooth a line with a moving average with the StrikeQL trendline command."
 tags: [StrikeQL, Commands, trendline]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # trendline
 
-`trendline` computes a moving average of a number field in the current row order, and writes it to a new column.
+`trendline` writes the average of the last rows beside each row. It makes the direction of a restless line visible. Sort the rows first.
 
 ## Syntax
 
 {% code title="Syntax | the trendline command" %}
-```strikeql
-| trendline <sma|ema|wma><window>(<field>) [AS <output>]
+```text
+| trendline <kind><n>(<field>) [AS <name>]
 ```
 {% endcode %}
 
-## Arguments
+`<n>` is how many rows are averaged. It stands directly behind the kind: `sma5(events)`.
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `sma`, `ema`, `wma` | Yes | | Simple, exponential or weighted moving average |
-| `<window>` | Yes | | How many rows to average, at least 1, written right after the type: `sma5` |
-| `<field>` | Yes | | One number field |
-| `AS <output>` | No | `<type><window>_<field>`, such as `sma5_events` | The column to write |
-
-## How it works
-
-| Type | Calculation |
+| Kind | How the rows count |
 | --- | --- |
-| `sma` | The average of the last `window` values. Empty until there are `window` values. |
-| `wma` | An average where the newest value counts most, with weights from 1 to `window`. Empty until there are `window` values. |
-| `ema` | An average where older values count less and less, by a factor of 2 / (`window` + 1). It starts from the first number. |
+| `sma` | All alike |
+| `wma` | The newest one most, the oldest one least |
+| `ema` | The newest one most. Older ones count less and less, and never quite nothing |
 
-Sort the rows first.
+Without `AS` the column is called `sma5_events`. It is empty until there are enough rows, and where a row in between has no number.
 
 ## Examples
 
-{% code title="Windows Data View | a six-hour moving average of System events" %}
+{% code title="Windows Data View | the events of an hour, and the average of six hours" %}
 ```strikeql
 metadata.log_source = "System"
 | timechart span=1h count AS events
-| trendline sma6(events) AS events_trend
+| trendline sma6(events) AS trend
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | smoothed CPU use of the Nodes" %}
+{% code title="Metrics Data View | smoothed processor load" %}
 ```strikeql
 event.action = "node.load"
 | timechart span=15m avg(host.cpu_percent) AS cpu
@@ -56,6 +47,6 @@ event.action = "node.load"
 
 ## Next steps
 
-* [delta and autoregress](delta-and-autoregress.md)
-* [streamstats](streamstats.md)
 * [timechart](timechart.md)
+* [streamstats](streamstats.md)
+* [delta and autoregress](delta-and-autoregress.md)

@@ -1,73 +1,68 @@
 ---
-description: "Read, write and shift times in StrikeQL with now, strftime, strptime and relative_time."
+description: "Write, read and move times in StrikeQL with now, strftime, strptime and relative_time."
 tags: [StrikeQL, Functions, Time]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Time functions
 
-Time functions read and return times in UTC. Where a function takes a time, you can also give a number of seconds since 1970. Each query takes one moment as its "now" when it starts, so `now()` returns the same time in every row and on every Indexer.
-
-## Reference
-
-| Signature | Returns | What it does | Example |
-| --- | --- | --- | --- |
-| `now()` | timestamp | The moment the query started | `now()` |
-| `strftime(timestamp: timestamp\|number, format: string)` | string | Writes a time as text in UTC, with directives such as `%Y-%m-%d %H:%M:%S`, `%A` for the weekday or `%H` for the hour. An invalid format gives null. | `strftime(@timestamp, "%Y-%m-%d")` |
-| `strptime(value: string, format: string)` | timestamp | Reads text as a time, with the same directives. Text without an offset is read as UTC. A final `Z` is accepted where the format asks for `%z` or `%:z`. | `strptime(unmapped.EventData.UtcTime, "%Y-%m-%d %H:%M:%S%.f")` |
-| `relative_time(timestamp: timestamp\|number, modifier: string)` | timestamp | Moves a time by the offsets in the modifier, and can then round it down to the start of a unit | `relative_time(now(), "-7d@d")` |
-
-## relative_time modifiers
-
-A modifier is zero or more offsets with a sign, then an optional `@` and a unit to round down to: `-1d`, `+2h`, `-1mon@mon`, `@w`, `-7d@d`.
-
-| Unit | Spellings | Kind |
+| Function | What it gives | Example |
 | --- | --- | --- |
-| Second | `s`, `sec`, `secs`, `second`, `seconds` | Fixed length |
-| Minute | `m`, `min`, `mins`, `minute`, `minutes` | Fixed length |
-| Hour | `h`, `hr`, `hrs`, `hour`, `hours` | Fixed length |
-| Day | `d`, `day`, `days` | Fixed length |
-| Week | `w`, `week`, `weeks` | Fixed length. `@w` goes back to the start of the week. |
-| Month | `mon`, `month`, `months` | Calendar |
-| Quarter | `q`, `quarter`, `quarters` | Calendar |
-| Year | `y`, `yr`, `yrs`, `year`, `years` | Calendar |
+| `now()` | The moment at which the search began. It is the same in every row | `now() - _time` |
+| `strftime(time, format)` | The time as a text | `strftime(_time, "%Y-%m-%d %H:%M")` |
+| `strptime(text, format)` | The time that a text holds | `strptime(unmapped.EventData.UtcTime, "%Y-%m-%d %H:%M:%S.%f")` |
+| `relative_time(time, modifier)` | A time before or after another one | `relative_time(now(), "-1mon@mon")` |
 
-An invalid modifier gives null. `@` always rounds down to the start of the unit, in UTC.
+They read and write in the [time zone](../syntax/time-ranges.md#time-zone) of the query, which is UTC when the query names none. In place of a time you can give seconds since 1970.
 
-## Time arithmetic
+## Formats
 
-You can also subtract one time from another and add durations to a time. See [Expressions](../syntax/expressions.md#time-arithmetic).
+| Part | It is | Part | It is |
+| --- | --- | --- | --- |
+| `%Y`, `%y` | The year, with four or two digits | `%H`, `%I`, `%p` | The hour of 24, of 12, AM or PM |
+| `%m`, `%b`, `%B` | The month: 12, Dec, December | `%M`, `%S` | The minute, the second |
+| `%d`, `%e`, `%j` | The day of the month, without a zero in front, the day of the year | `%f`, `%3f`, `%6f`, `%9f` | The part of a second |
+| `%a`, `%A`, `%u` | The day of the week: Mon, Monday, 1 | `%z`, `%:z` | The zone: +0100, +01:00 |
+| `%G`, `%V` | The year and the week of the ISO calendar | `%s` | Seconds since 1970 |
+| `%F`, `%T` | The same as `%Y-%m-%d` and `%H:%M:%S` | `%%` | The percent sign |
+
+## Modifiers of relative_time
+
+One or more steps with `+` or `-`, and then `@` with a unit to go down to its beginning: `-7d`, `-1d@d`, `@w`, `-1mon@mon`, `+2h`. The units are `s`, `m`, `h`, `d`, `w`, `mon`, `q` and `y`. Days and longer units follow the calendar, and a week begins on Monday.
+
+## Calculate without a function
+
+`now() - _time` is a length of time, and `_time - 1h` a time. See [Time arithmetic](../syntax/expressions.md#time-arithmetic).
 
 ## Examples
 
-{% code title="Windows Data View | System events per weekday and hour" %}
+{% code title="Windows Data View | events by day of the week and hour" %}
 ```strikeql
-metadata.log_source = "System"
-| eval weekday = strftime(@timestamp, "%A"), hour = tonumber(strftime(@timestamp, "%H"))
-| stats count by weekday, hour
-| sort weekday, hour
+_zone = "Europe/Zurich" metadata.log_source = "System"
+| eval day = strftime(_time, "%u %A"), hour = strftime(_time, "%H")
+| chart count over hour by day
 ```
 {% endcode %}
 
-{% code title="Windows Data View | services that changed start type since midnight UTC" %}
+{% code title="Windows Data View | services that were changed today" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
-| where @timestamp >= relative_time(now(), "@d")
-| stats count AS changes, latest(@timestamp) AS last_change by win_service.name
+metadata.log_source = "System" AND metadata.event_code = 7040
+| where _time >= relative_time(now(), "@d")
+| stats count AS changes, latest(_time) AS last_change by win_service.name
 ```
 {% endcode %}
 
-{% code title="Windows Data View | how old each update event is, in minutes" %}
+{% code title="Windows Data View | how long ago each update happened" %}
 ```strikeql
 metadata.log_source = "System" AND metadata.log_provider = "Microsoft-Windows-WindowsUpdateClient"
-| eval age_minutes = round((now() - @timestamp) / 60, 0)
-| fields @timestamp, metadata.event_code, unmapped.EventData.updateTitle, age_minutes
+| eval days_ago = round((now() - _time) / 1d, 1)
+| fields _time, metadata.event_code, unmapped.EventData.updateTitle, days_ago
 ```
 {% endcode %}
 
 ## Next steps
 
 * [Time ranges](../syntax/time-ranges.md)
-* [Data types](../data-types.md#time-units)
-* [Conversion functions](conversion.md)
+* [timechart](../commands/timechart.md)
+* [bin](../commands/bin.md)

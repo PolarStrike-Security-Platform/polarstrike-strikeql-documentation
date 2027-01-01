@@ -1,60 +1,49 @@
 ---
-description: "Add running counts, sums and averages in row order with the StrikeQL streamstats command."
+description: "Number rows and keep running sums and averages with the StrikeQL streamstats command."
 tags: [StrikeQL, Commands, streamstats]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # streamstats
 
-`streamstats` walks the rows in their current order and adds running aggregates to each row. With `BY`, each group keeps its own running values. Sort the rows first, so that "running" follows the order you mean.
+`streamstats` goes through the rows one by one and writes beside each row the count, sum or average of the rows so far. Sort the rows first.
 
 ## Syntax
 
 {% code title="Syntax | the streamstats command" %}
-```strikeql
-| streamstats [window=<n>] [current=<bool>] <aggregate> [AS <name>] [, ...] [BY <field> [, <field> ...]]
+```text
+| streamstats [window=<n>] [current=false] <function> [AS <name>] [, ...] [BY <field> [, <field> ...]]
 ```
 {% endcode %}
 
-## Arguments
+| Part | Default | What it is |
+| --- | --- | --- |
+| `window=` | All rows so far | How many rows are looked back at |
+| `current=` | `true` | With `false` the row itself does not count |
+| `<function>` | | An [aggregate function](../functions/aggregate.md) |
+| `BY` | | Each group counts for itself |
 
-| Argument | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `window=` | No | `0` | How many earlier rows of the group to include. `0` means every earlier row. |
-| `current=` | No | `true` | `false` leaves the row itself out of its own aggregate. Takes `true`, `false`, `t`, `f`, `1`, `0`, `yes` or `no`. |
-| `<aggregate>` | Yes | | Any [aggregate function](../functions/aggregate.md) except those you define with `defagg` |
-| `AS <name>` | No | The call | The name of the result column |
-| `BY <fields>` | No | | The fields to group by |
-
-Each option can appear once.
-
-## Output
-
-The same rows in the same order, each with one more column for each aggregate. A value that `streamstats` adds is never used by another aggregate in the same stage.
-
-## Limits
-
-One `streamstats` stage can make at most 16,777,216 calculations, which is the rows times the window size. More is refused as over a limit.
+`window=` and `current=` stand before the functions.
 
 ## Examples
 
-{% code title="Windows Data View | number each service change in time order" %}
+{% code title="Windows Data View | number the changes of each service" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040"
-| sort @timestamp
-| streamstats count AS change_number by win_service.name
-| fields @timestamp, win_service.name, win_service.service_start_type, change_number
+metadata.log_source = "System" AND metadata.event_code = 7040
+| sort _time
+| streamstats count AS change by win_service.name
+| fields _time, win_service.name, win_service.service_start_type, change
 ```
 {% endcode %}
 
-{% code title="Metrics Data View | CPU readings above the average of the five before them" %}
+{% code title="Metrics Data View | readings far above the average of the five before" %}
 ```strikeql
 event.action = "node.load"
-| sort @timestamp
-| streamstats window=5 current=false avg(host.cpu_percent) AS previous_five by service.instance
-| where host.cpu_percent > previous_five * 2
-| fields @timestamp, service.instance, host.cpu_percent, previous_five
+| sort _time
+| streamstats window=5 current=false avg(host.cpu_percent) AS before by service.instance
+| where host.cpu_percent > before * 2
+| fields _time, service.instance, host.cpu_percent, before
 ```
 {% endcode %}
 

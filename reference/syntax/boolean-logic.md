@@ -1,42 +1,44 @@
 ---
-description: "Combine StrikeQL clauses with AND, OR and NOT, group them with parentheses, and handle records that lack a field."
+description: "Combine conditions with AND, OR and NOT, group them with brackets, and choose between NOT and != for records that lack a field."
 tags: [StrikeQL, Syntax, Boolean]
 publishedAt: "2026-11-20"
-updatedAt: "2026-12-18"
+updatedAt: "2027-01-01"
 ---
 
 # Boolean logic
 
-Filter clauses combine with three boolean operators. Keywords ignore letter case, so `and` works as well as `AND`.
+`AND`, `OR` and `NOT` combine conditions. They are written in capitals, in the filter and behind a pipe.
 
-| Operator | Symbol form | Meaning |
-| --- | --- | --- |
-| `AND` | `&&` | Both sides match |
-| `OR` | `\|\|` | Either side matches |
-| `NOT` | `!` | The clause does not match |
-| Implicit AND | Two clauses side by side | The same as `AND` |
+| You write | It is true when |
+| --- | --- |
+| `a = 1 AND b = 2` | Both are true |
+| `a = 1 b = 2` | Both are true. Only in the filter: behind a pipe write `AND` |
+| `a = 1 OR b = 2` | One of them is true, or both |
+| `NOT a = 1` | The condition is not true |
 
-The symbol forms work only in the filter, before the first `|`. In `eval` and `where`, write `AND`, `OR` and `NOT`. A single `&` or `|` inside a filter is refused, because a `|` outside quotes and brackets starts the next pipeline stage.
+`&&`, `||` and `!` are refused, and the message names the word to write.
 
-## Precedence and grouping
+## What binds first
 
-`NOT` binds tightest, then `AND` (including implicit AND), then `OR`. Use parentheses to group clauses the way you mean them.
+`NOT` binds most, then `AND`, then `OR`. Put brackets around what belongs together.
 
-{% code title="Windows Data View | without parentheses, OR applies last" %}
+{% code title="Windows Data View | without brackets, OR comes last" %}
 ```strikeql
-metadata.log_source = "System" AND metadata.event_code = "7040" OR metadata.event_code = "4104"
+metadata.log_source = "System" AND metadata.event_code = 7040 OR metadata.event_code = 4104
 | stats count by metadata.log_source, metadata.event_code
 ```
 {% endcode %}
 
-This query means `(System AND 7040) OR 4104`, so it also returns event 4104 from the PowerShell channel. Group the alternatives:
+This finds event 7040 of the System log, and event 4104 of every log. A note beside the answer says how it was read. With brackets both belong to the System log:
 
-{% code title="Windows Data View | grouped alternatives" %}
+{% code title="Windows Data View | the alternatives in brackets" %}
 ```strikeql
-metadata.log_source = "System" AND (metadata.event_code = "7036" OR metadata.event_code = "7040")
+metadata.log_source = "System" AND (metadata.event_code = 7036 OR metadata.event_code = 7040)
 | stats count by metadata.event_code
 ```
 {% endcode %}
+
+For several values of one field, `IN` is shorter: `metadata.event_code IN (7036, 7040)`.
 
 {% code title="Windows Data View | application errors, without crash reports" %}
 ```strikeql
@@ -47,26 +49,31 @@ metadata.log_source = "Application" AND severity_id IN (4, 5) AND NOT metadata.l
 
 ## Missing fields
 
-A positive clause needs the field to exist. A negated clause also matches records that do not have the field. `unmapped.EventData.AppName` exists only on application crash records, so on the **Windows** Data View:
+`NOT field = value` and `field != value` treat a record without the field differently. `unmapped.EventData.AppName` stands only in records about applications, so in the **Windows** Data View:
 
-| Clause | Crash of `notepad.exe` | Crash of `msedge.exe` | A record without `unmapped.EventData.AppName` |
+| Condition | Crash of `notepad.exe` | Crash of `msedge.exe` | A record without the field |
 | --- | --- | --- | --- |
 | `unmapped.EventData.AppName = "msedge.exe"` | No | Yes | No |
-| `unmapped.EventData.AppName != "msedge.exe"` | Yes | No | Yes |
+| `unmapped.EventData.AppName != "msedge.exe"` | Yes | No | No |
 | `NOT unmapped.EventData.AppName = "msedge.exe"` | Yes | No | Yes |
-| `_exists_:unmapped.EventData.AppName AND unmapped.EventData.AppName != "msedge.exe"` | Yes | No | No |
+| `NOT unmapped.EventData.AppName = *` | No | No | Yes |
 
-{% hint style="warning" %}
-`NOT field:value` and `field != value` return every record that lacks the field. On a Data View that mixes channels, add `_exists_:field` or a channel condition so that the negation applies only to the records you mean.
-{% endhint %}
+* Use `!=` when you mean "it has another value".
+* Use `NOT` when you mean "everything but these", records without the field too.
 
-## Boolean logic in expressions
+{% code title="Windows Data View | crashes of everything but the browser" %}
+```strikeql
+metadata.event_code = 1000 AND unmapped.EventData.AppName != "msedge.exe"
+| stats count AS crashes by unmapped.EventData.AppName
+| sort -crashes
+```
+{% endcode %}
 
-In `where` and `eval`, a comparison with a missing value is unknown, not false. `AND` and `OR` follow three-valued logic, and `where` keeps a row only when its condition is true. See [Expressions](expressions.md#missing-values-and-three-valued-logic).
+A list works item by item. `user.groups = "admin"` is true when one item is `admin`, and `user.groups != "admin"` is true when the list has items and none is `admin`.
 
-## Limits
+## Behind a pipe
 
-A filter can nest parentheses and `NOT` up to 64 levels deep. A deeper filter is refused.
+`AND`, `OR` and `NOT` work the same in `where`, `eval` and every other condition. A comparison is always true or false there, also when a field is missing. What a function makes of a missing value is nothing, and `where` keeps only rows whose condition is true. See [Expressions](expressions.md#missing-values).
 
 ## Next steps
 
